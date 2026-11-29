@@ -1,0 +1,289 @@
+package com.example.trifhop.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.example.trifhop.data.local.WishlistManager
+import com.example.trifhop.data.network.RetrofitClient
+import com.example.trifhop.data.network.SellerStoreData
+import com.example.trifhop.data.network.StoreSeller
+import com.example.trifhop.ui.components.PremiumProductCard
+import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+/**
+ * Halaman toko penjual: profil singkat + semua produk yang sedang tayang.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StoreScreen(
+    navController: NavController,
+    sellerId: Int,
+    wishlistManager: WishlistManager
+) {
+    var store by remember { mutableStateOf<SellerStoreData?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var refreshTrigger by remember { mutableStateOf(0) }
+
+    LaunchedEffect(sellerId, refreshTrigger) {
+        isLoading = true
+        errorMessage = null
+        try {
+            val response = RetrofitClient.apiService.getSellerStore(sellerId)
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true && body.data != null) {
+                store = body.data
+            } else {
+                errorMessage = body?.message?.takeIf { it.isNotBlank() } ?: "Toko tidak dapat dimuat"
+            }
+        } catch (e: Exception) {
+            errorMessage = e.message ?: "Koneksi ke server gagal"
+        } finally {
+            isLoading = false
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = store?.seller?.name ?: "Toko Penjual",
+                        fontWeight = FontWeight.Bold,
+                        color = Charcoal,
+                        fontSize = 18.sp
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Charcoal)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
+            val data = store
+            when {
+                isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = TrifhopBlue
+                    )
+                }
+
+                errorMessage != null -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.CloudOff,
+                            contentDescription = null,
+                            tint = MutedSlate,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Text(
+                            errorMessage ?: "Toko tidak dapat dimuat",
+                            color = MutedSlate,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = { refreshTrigger++ },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = TrifhopBlue)
+                        ) {
+                            Text("Coba Lagi", color = SurfaceWhite)
+                        }
+                    }
+                }
+
+                data == null -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Storefront,
+                            contentDescription = null,
+                            tint = MutedSlate,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Text("Toko tidak ditemukan", color = Charcoal, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            StoreHeader(data.seller)
+                        }
+
+                        if (data.products.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Storefront,
+                                        contentDescription = null,
+                                        tint = MutedSlate,
+                                        modifier = Modifier.size(44.dp)
+                                    )
+                                    Text(
+                                        "Belum ada produk yang tayang di toko ini",
+                                        color = MutedSlate,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        items(data.products) { product ->
+                            PremiumProductCard(
+                                product = product,
+                                isInWishlist = wishlistManager.isInWishlist(product.id),
+                                onWishlistToggle = { wishlistManager.toggleWishlist(product.id) },
+                                onClick = { navController.navigate(Screen.ProductDetail.createRoute(product.id)) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoreHeader(seller: StoreSeller?) {
+    val joined = remember(seller?.joinedAt) {
+        seller?.joinedAt?.take(10)?.let { raw ->
+            runCatching {
+                val input = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val output = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID"))
+                output.format(input.parse(raw)!!)
+            }.getOrNull() ?: raw
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(InputFill, RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                modifier = Modifier.size(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = TrifhopBlue.copy(alpha = 0.15f)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Outlined.Storefront,
+                        contentDescription = null,
+                        tint = TrifhopBlue,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    seller?.name ?: "Penjual Trifhop",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Charcoal
+                )
+                Text(
+                    if (joined != null) "Bergabung $joined" else "Penjual Trifhop",
+                    fontSize = 12.sp,
+                    color = MutedSlate
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StoreStat(
+                label = "Produk",
+                value = (seller?.productCount ?: 0).toString()
+            )
+            StoreStat(
+                label = "Terjual",
+                value = (seller?.soldCount ?: 0).toString()
+            )
+            StoreStat(
+                label = "Rating",
+                value = if ((seller?.reviewCount ?: 0) > 0) {
+                    String.format(Locale.US, "%.1f", seller?.rating ?: 0.0)
+                } else {
+                    "-"
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StoreStat(label: String, value: String) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = SurfaceWhite
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Charcoal)
+            Text(label, fontSize = 11.sp, color = MutedSlate)
+        }
+    }
+}

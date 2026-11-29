@@ -1,0 +1,8 @@
+@extends('layouts.admin')
+@section('title','Edit Category')
+@section('content')
+<div class="max-w-2xl"><div class="mb-6"><h1 class="text-3xl font-bold text-slate-900">Edit Category</h1><p class="mt-2 text-sm text-slate-500">Update category information.</p></div>
+<form action="{{ route('admin.categories.update',$category->id) }}" method="POST" class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">@csrf @method('PUT')
+<div class="space-y-5"><div><label class="mb-2 block text-sm font-semibold text-slate-700">Category Name</label><input type="text" name="name" required value="{{ old('name',$category->name) }}" class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm">@error('name')<p class="mt-1 text-sm text-rose-700">{{ $message }}</p>@enderror</div><div><label class="mb-2 block text-sm font-semibold text-slate-700">Icon URL <span class="text-xs text-slate-500">(Optional)</span></label><input type="url" name="icon_url" value="{{ old('icon_url',$category->icon_url) }}" class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"></div><div class="rounded-lg border border-slate-200 bg-slate-50 p-4"><p class="text-xs font-bold uppercase text-slate-500">Slug</p><p class="mt-1 font-mono text-sm text-slate-700">{{ $category->slug }}</p></div></div>
+<div class="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5"><a href="{{ route('admin.categories.index') }}" class="inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back</a><button type="submit" class="h-11 rounded-lg bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800">Update Category</button></div></form></div>
+@endsection

@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+build/
+.gradle/
+.next/
+out/
+*.apk
+*.aab
+*.dex
+*.class
+
+# Laravel / PHP generated
+storage/framework/
+storage/logs/
+bootstrap/cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS files
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs
+*.log
