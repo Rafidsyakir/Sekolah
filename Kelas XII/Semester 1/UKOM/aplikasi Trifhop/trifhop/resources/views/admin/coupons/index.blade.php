@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div><h1 class="text-3xl font-bold tracking-tight text-slate-900">Kupon &amp; Voucher</h1><p class="mt-2 text-sm text-slate-500">Kelola diskon yang tersedia saat checkout.</p></div>
+    <div><p class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Promosi &amp; kampanye</p><h1 class="text-3xl font-bold tracking-tight text-slate-900">Kupon &amp; Voucher</h1><p class="mt-2 text-sm text-slate-500">Kelola diskon yang tersedia saat checkout.</p></div>
     <a href="{{ route('admin.coupons.create') }}" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 text-sm font-bold text-white shadow-sm hover:bg-slate-800"><span class="material-symbols-outlined text-lg">add</span> Tambah Kupon</a>
 </div>
 

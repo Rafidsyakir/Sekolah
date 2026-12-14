@@ -91,6 +91,40 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(150000, (int) $orders->viewData('totalRevenue'));
     }
 
+    public function test_unpaid_finished_orders_are_excluded_from_revenue(): void
+    {
+        $admin = $this->user('Admin Unpaid', 'admin.unpaid@example.com', 'admin');
+        $customer = $this->user('Customer Unpaid', 'customer.unpaid@example.com', 'customer');
+
+        Transaction::create([
+            'user_id' => $customer->id,
+            'invoice_code' => 'TRFUNPAID001',
+            'total_price' => 500000,
+            'status' => 'finished',
+            'payment_status' => 'UNPAID',
+            'customer_name' => $customer->name,
+            'customer_phone' => '08123456789',
+            'shipping_address' => 'Jl. Unpaid No. 1',
+            'ordered_at' => now(),
+        ]);
+
+        $dashboard = $this->actingAs($admin)->get('/admin/dashboard');
+        $dashboard->assertOk();
+        $this->assertSame(0, (int) $dashboard->viewData('totalRevenue'));
+        $this->assertSame(0, (int) $dashboard->viewData('soldProducts'));
+
+        $orders = $this->actingAs($admin)->get('/admin/orders');
+        $orders->assertOk();
+        $this->assertSame(0, (int) $orders->viewData('totalRevenue'));
+        $this->assertSame(0, (int) $orders->viewData('completedOrders'));
+
+        $reports = $this->actingAs($admin)->get('/admin/reports');
+        $reports->assertOk();
+        $this->assertSame(0, (int) $reports->viewData('totalRevenue'));
+        $this->assertSame(0, (int) $reports->viewData('completedOrders'));
+        $this->assertSame(0, (int) $reports->viewData('productsSold'));
+    }
+
     public function test_report_can_be_downloaded_as_csv(): void
     {
         $admin = $this->user('Admin CSV', 'admin.csv@example.com', 'admin');

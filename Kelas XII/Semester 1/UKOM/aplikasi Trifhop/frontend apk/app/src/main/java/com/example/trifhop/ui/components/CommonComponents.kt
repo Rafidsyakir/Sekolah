@@ -36,7 +36,7 @@ fun TopAppBarCustom(
     showNavigation: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    TopAppBar(
+    TrifhopTopBar(
         title = {
             Text(
                 text = title,
@@ -165,7 +165,7 @@ fun ProductCard(
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = if (isFavorite) "Hapus dari favorit" else "Tambah ke favorit",
-                        tint = if (isFavorite) Color(0xFFE11D48) else Charcoal,
+                        tint = if (isFavorite) ErrorRed else Charcoal,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -177,11 +177,11 @@ fun ProductCard(
                         .padding(8.dp),
                     shape = RoundedCornerShape(4.dp),
                     color = when (product.condition) {
-                        "Like New" -> Color(0xFFE0F2FE)
-                        "Good", "Good Condition" -> Color(0xFFD1FAE5)
-                        "Worn" -> Color(0xFFFED7AA)
-                        "New" -> Color(0xFFDCFCE7)
-                        else -> Color(0xFFF3F4F6)
+                        "Like New" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        "Good", "Good Condition" -> SuccessGreen.copy(alpha = 0.16f)
+                        "Worn" -> WarningOrange.copy(alpha = 0.16f)
+                        "New" -> SuccessGreen.copy(alpha = 0.16f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant
                     }
                 ) {
                     Text(
@@ -190,11 +190,11 @@ fun ProductCard(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = when (product.condition) {
-                            "Like New" -> Color(0xFF0369A1)
-                            "Good", "Good Condition" -> Color(0xFF065F46)
-                            "Worn" -> Color(0xFF9A3412)
-                            "New" -> Color(0xFF047857)
-                            else -> Color(0xFF4B5563)
+                            "Like New" -> MaterialTheme.colorScheme.primary
+                            "Good", "Good Condition" -> SuccessGreen
+                            "Worn" -> WarningOrange
+                            "New" -> SuccessGreen
+                            else -> MutedSlate
                         }
                     )
                 }

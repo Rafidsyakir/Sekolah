@@ -28,6 +28,7 @@ import com.example.trifhop.data.local.UserPreferences
 import com.example.trifhop.data.network.Address
 import com.example.trifhop.data.network.AddressRequest
 import com.example.trifhop.data.network.RetrofitClient
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -85,7 +86,7 @@ fun AddressScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = { Text("Alamat Pengiriman", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Charcoal) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
@@ -356,7 +357,6 @@ private fun AddressCard(
                 color = Charcoal,
                 lineHeight = 18.sp
             )
-
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onEdit) { Text("Ubah", fontSize = 12.sp, color = TrifhopBlue) }
                 if (!address.isDefault) {
@@ -387,6 +387,7 @@ private fun AddressFormDialog(
     var city by remember { mutableStateOf(initial?.city ?: "") }
     var province by remember { mutableStateOf(initial?.province ?: "") }
     var postalCode by remember { mutableStateOf(initial?.postalCode ?: "") }
+    var deliveryNote by remember { mutableStateOf(initial?.deliveryNote ?: "") }
     var isDefault by remember { mutableStateOf(initial?.isDefault ?: false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
@@ -471,7 +472,7 @@ private fun AddressFormDialog(
                 OutlinedTextField(
                     value = district,
                     onValueChange = { district = it; clearErrors() },
-                    label = { Text("Kecamatan (opsional)") },
+                    label = { Text("Kecamatan") },
                     singleLine = true,
                     enabled = !isSaving,
                     modifier = Modifier.fillMaxWidth()
@@ -499,6 +500,16 @@ private fun AddressFormDialog(
                     singleLine = true,
                     enabled = !isSaving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = deliveryNote,
+                    onValueChange = { deliveryNote = it.take(255); clearErrors() },
+                    label = { Text("Catatan alamat / patokan (opsional)") },
+                    placeholder = { Text("Contoh: pagar hijau, patokan masjid, atau link pin lokasi") },
+                    minLines = 2,
+                    maxLines = 3,
+                    enabled = !isSaving,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -530,12 +541,18 @@ private fun AddressFormDialog(
                 Button(
                     onClick = {
                         clearErrors()
-                        if (recipientName.isBlank() || phone.isBlank() || addressLine.isBlank()) {
-                            errorText = "Nama penerima, no. telepon, dan alamat wajib diisi."
+                        if (recipientName.isBlank() || phone.isBlank() || addressLine.isBlank() ||
+                            district.isBlank() || city.isBlank() || province.isBlank() || postalCode.isBlank()
+                        ) {
+                            errorText = "Nama penerima, telepon, alamat, kecamatan, kota, provinsi, dan kode pos wajib diisi."
                             return@Button
                         }
                         if (phone.count(Char::isDigit) < 8) {
                             errorText = "Nomor telepon minimal 8 digit."
+                            return@Button
+                        }
+                        if (postalCode.length != 5) {
+                            errorText = "Kode pos harus 5 digit angka."
                             return@Button
                         }
                         onSave(
@@ -544,10 +561,11 @@ private fun AddressFormDialog(
                                 recipientName = recipientName.trim(),
                                 phone = phone.trim(),
                                 address = addressLine.trim(),
-                                district = district.trim().ifBlank { null },
-                                city = city.trim().ifBlank { null },
-                                province = province.trim().ifBlank { null },
-                                postalCode = postalCode.trim().ifBlank { null },
+                                district = district.trim(),
+                                city = city.trim(),
+                                province = province.trim(),
+                                postalCode = postalCode.trim(),
+                                deliveryNote = deliveryNote.trim().ifBlank { null },
                                 isDefault = isDefault
                             ),
                             initial?.id
@@ -560,14 +578,14 @@ private fun AddressFormDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = TrifhopBlue,
-                        contentColor = OnDark
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = OnDark
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(Modifier.width(8.dp))
                     }

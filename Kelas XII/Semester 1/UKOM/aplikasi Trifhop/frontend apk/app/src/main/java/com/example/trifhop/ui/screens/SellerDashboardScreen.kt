@@ -2,6 +2,7 @@ package com.example.trifhop.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -40,6 +41,8 @@ import com.example.trifhop.data.network.SellerShippingRequest
 import com.example.trifhop.data.network.SellerStatsResponse
 import com.example.trifhop.data.network.SellerEarningsResponse
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.StudioEyebrow
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import com.example.trifhop.viewmodel.SellerDashboardViewModel
 import kotlinx.coroutines.launch
@@ -66,7 +69,7 @@ fun SellerDashboardScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
                     Text(
                         "Dasbor Penjual",
@@ -102,29 +105,63 @@ fun SellerDashboardScreen(
             val tabs = listOf("Ringkasan", "Produk", "Pesanan", "Pendapatan")
             var selectedTab by remember { mutableStateOf(0) }
 
-            TabRow(
-                selectedTabIndex = selectedTab,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                containerColor = MaterialTheme.colorScheme.background,
-                contentColor = TrifhopBlue
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index; viewModel.setSelectedTab(index) },
-                        text = { Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selectedTab == index) TrifhopBlue else MutedSlate) },
-                        icon = {
-                            when (index) {
-                                0 -> Icon(Icons.Outlined.Dashboard, contentDescription = null, tint = if (selectedTab == index) TrifhopBlue else MutedSlate)
-                                1 -> Icon(Icons.Outlined.Inventory2, contentDescription = null, tint = if (selectedTab == index) TrifhopBlue else MutedSlate)
-                                2 -> Icon(Icons.Outlined.ShoppingBag, contentDescription = null, tint = if (selectedTab == index) TrifhopBlue else MutedSlate)
-                                3 -> Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = if (selectedTab == index) TrifhopBlue else MutedSlate)
-                                else -> Icon(Icons.Outlined.Dashboard, contentDescription = null, tint = if (selectedTab == index) TrifhopBlue else MutedSlate)
-                            }
-                        }
+                    val active = selectedTab == index
+                    val pillColor by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (active) MaterialTheme.colorScheme.primary
+                                      else MaterialTheme.colorScheme.surface,
+                        animationSpec = androidx.compose.animation.core.tween(220),
+                        label = "seller_tab_bg"
                     )
+                    val contentColor by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (active) MaterialTheme.colorScheme.onPrimary
+                                      else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = androidx.compose.animation.core.tween(220),
+                        label = "seller_tab_content"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(pillColor)
+                            .border(
+                                1.dp,
+                                if (active) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                RoundedCornerShape(50)
+                            )
+                            .clickable {
+                                selectedTab = index
+                                viewModel.setSelectedTab(index)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = when (index) {
+                                0 -> Icons.Outlined.Dashboard
+                                1 -> Icons.Outlined.Inventory2
+                                2 -> Icons.Outlined.ShoppingBag
+                                else -> Icons.Outlined.AccountBalanceWallet
+                            },
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            title,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = contentColor
+                        )
+                    }
                 }
             }
 
@@ -196,13 +233,46 @@ fun OverviewTab(
                 return@Box
             }
 
-            // Welcome Card
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = TrifhopBlue, shadowElevation = 8.dp) {
-                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.CenterStart) {
-                    Column {
-                        Text("Selamat datang kembali! 👋", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = SurfaceWhite)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Kelola tokomu dengan mudah dan efisien", fontSize = 14.sp, color = SurfaceWhite.copy(alpha = 0.9f))
+            // Welcome hero — stays obsidian in both themes, like the admin studio.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = TrifhopForest,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                shadowElevation = 0.dp
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 30.dp, y = (-42).dp)
+                            .size(130.dp)
+                            .background(StudioLavenderOnDark.copy(alpha = 0.12f), CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-18).dp, y = 38.dp)
+                            .size(84.dp)
+                            .background(StudioMintOnDark.copy(alpha = 0.08f), CircleShape)
+                    )
+                    Column(modifier = Modifier.padding(22.dp)) {
+                        StudioEyebrow("Ruang penjual", color = StudioMintOnDark)
+                        Spacer(Modifier.height(7.dp))
+                        Text(
+                            "Selamat datang kembali",
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                            color = OnDark
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            "Kelola stok, pesanan, dan pendapatan tokomu dari satu tempat.",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = Color.White.copy(alpha = 0.66f)
+                        )
                     }
                 }
             }
@@ -218,8 +288,16 @@ fun OverviewTab(
             }
 
             // Quick Actions
-            Spacer(Modifier.height(24.dp))
-            Text("Aksi Cepat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Charcoal)
+            Spacer(Modifier.height(18.dp))
+            StudioEyebrow("Alat penjual", color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Aksi Cepat",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.3).sp,
+                color = Charcoal
+            )
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuickActionCard(title = "Tambah Produk", subtitle = "Jual barang baru", icon = Icons.Outlined.Add, color = TrifhopBlue, modifier = Modifier.weight(1f), onClick = onAddProduct)
@@ -409,17 +487,32 @@ fun StatCard(
             .fillMaxWidth()
             .heightIn(min = 128.dp)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = SurfaceWhite,
         border = BorderStroke(1.dp, CardBorder),
-        shadowElevation = 4.dp
+        shadowElevation = 0.dp
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.fillMaxSize().padding(15.dp), contentAlignment = Alignment.CenterStart) {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                Surface(shape = CircleShape, color = color.copy(alpha = 0.15f)) { Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(34.dp).padding(7.dp)) }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(color.copy(alpha = 0.13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+                }
                 Spacer(Modifier.height(10.dp))
-                Text(title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Charcoal)
-                Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Charcoal)
+                Text(
+                    title.uppercase(),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.9.sp,
+                    color = MutedSlate
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Charcoal)
                 Text(subtitle, fontSize = 10.sp, color = MutedSlate)
             }
         }
@@ -435,12 +528,30 @@ fun QuickActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(modifier = modifier.fillMaxWidth().heightIn(min = 120.dp).clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), color = SurfaceWhite, border = BorderStroke(1.dp, CardBorder), shadowElevation = 2.dp) {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(shape = CircleShape, color = color.copy(alpha = 0.15f)) { Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(34.dp).padding(7.dp)) }
+    Surface(
+        modifier = modifier.fillMaxWidth().heightIn(min = 118.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = SurfaceWhite,
+        border = BorderStroke(1.dp, CardBorder),
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(color.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(19.dp))
+            }
             Spacer(Modifier.height(10.dp))
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Charcoal, textAlign = TextAlign.Center)
-            Text(subtitle, fontSize = 11.sp, color = MutedSlate, textAlign = TextAlign.Center)
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Charcoal, textAlign = TextAlign.Center)
+            Text(subtitle, fontSize = 10.sp, color = MutedSlate, textAlign = TextAlign.Center)
         }
     }
 }
@@ -530,6 +641,8 @@ fun SellerOrderCard(order: SellerOrder, onUpdated: () -> Unit = {}) {
 
     val statusColor = when (order.status) { "pending" -> WarningOrange; "packed" -> InfoBlue; "sent" -> TrifhopBlue; "finished" -> SuccessGreen; else -> MutedSlate }
     val statusText = when (order.status) { "pending" -> "Menunggu"; "packed" -> "Dikemas"; "sent" -> "Dikirim"; "finished" -> "Selesai"; else -> order.status }
+    val isPaid = order.paymentStatus?.uppercase() in setOf("PAID", "SETTLEMENT", "CAPTURE", "SUCCESS", "SETTLED")
+    val awaitingPayment = order.status == "pending" && !isPaid
 
     Surface(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(16.dp), color = SurfaceWhite, border = BorderStroke(1.dp, CardBorder)) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -556,7 +669,12 @@ fun SellerOrderCard(order: SellerOrder, onUpdated: () -> Unit = {}) {
                 Text(it, color = ErrorRed, fontSize = 11.sp)
             }
 
-            if (order.status == "pending" || order.status == "packed") {
+            if (awaitingPayment) {
+                Spacer(Modifier.height(8.dp))
+                Text("Menunggu pembayaran pembeli. Pesanan akan otomatis dibatalkan setelah 24 jam.", color = WarningOrange, fontSize = 11.sp)
+            }
+
+            if (isPaid && (order.status == "pending" || order.status == "packed")) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (order.status == "pending") {

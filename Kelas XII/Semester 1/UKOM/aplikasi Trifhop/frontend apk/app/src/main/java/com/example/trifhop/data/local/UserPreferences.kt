@@ -62,7 +62,7 @@ class UserPreferences(context: Context) {
     /**
      * Preferensi tampilan gelap, tetap tersimpan setelah logout.
      */
-    fun isDarkMode(): Boolean = prefs.getBoolean(KEY_DARK_MODE, false)
+    fun isDarkMode(): Boolean = prefs.getBoolean(KEY_DARK_MODE, true)
 
     fun setDarkMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DARK_MODE, enabled).apply()

@@ -84,9 +84,10 @@ class ConsignmentWalletTest extends TestCase
             'category_id' => $this->category()->id,
             'price' => 85000,
             'condition' => 'like_new',
-            'description' => 'Jarang dipakai',
+            'description' => 'Jarang dipakai, bahan masih tebal dan tanpa noda.',
             'size' => 'L',
             'stock' => 1,
+            'weight' => 500,
             'image' => UploadedFile::fake()->image('flannel.jpg', 800, 800),
         ], ['Accept' => 'application/json']);
 
@@ -154,6 +155,40 @@ class ConsignmentWalletTest extends TestCase
 
         $this->assertEquals(150000, (float) $wallet->refresh()->balance);
         $this->assertSame(1, WalletTransaction::where('wallet_id', $wallet->id)->count());
+    }
+
+    public function test_unpaid_order_cannot_be_confirmed_received(): void
+    {
+        $buyer = $this->user('buyer.unpaid@example.com');
+        $seller = $this->user('seller.unpaid@example.com');
+        $product = $this->product($seller);
+
+        $order = Transaction::create([
+            'user_id' => $buyer->id,
+            'invoice_code' => 'TRFTESTUNPAID01',
+            'total_price' => 150000,
+            'status' => 'sent',
+            'payment_status' => 'UNPAID',
+            'customer_name' => 'Buyer',
+            'customer_phone' => '08123456789',
+            'shipping_address' => 'Jl. Test',
+            'ordered_at' => now(),
+        ]);
+
+        $order->details()->create([
+            'product_id' => $product->id,
+            'price_at_purchase' => 150000,
+            'quantity' => 1,
+        ]);
+
+        Sanctum::actingAs($buyer);
+
+        $this->postJson("/api/orders/{$order->id}/confirm-received")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame('sent', $order->refresh()->status);
+        $this->assertNull(Wallet::where('user_id', $seller->id)->first());
     }
 
     public function test_seller_products_include_purchase_status(): void

@@ -18,6 +18,7 @@ class ProductResource extends JsonResource
             'specifications' => $this->specifications,
             'price' => (float) $this->price,
             'stock' => (int) $this->stock,
+            'weight' => (int) ($this->weight ?? 500),
             'reserved_stock' => (int) $this->reserved_stock,
             'condition' => $this->condition ?? '',
             'size' => $this->size ?? '',
@@ -29,6 +30,8 @@ class ProductResource extends JsonResource
             'absolute_additional_images' => $this->getAbsoluteAdditionalImages(),
             'variants' => $this->whenLoaded('variants', fn () => $this->variants->pluck('label')->values()->all()),
             'status' => $this->status ?? 'available',
+            'sale_type' => $this->sale_type ?? 'fixed',
+            'auction_id' => $this->whenLoaded('auction', fn () => $this->auction?->id),
             'review_status' => $this->review_status ?? 'approved',
             'rejection_reason' => $this->rejection_reason,
             'is_featured' => (bool) $this->is_featured,
@@ -59,7 +62,9 @@ class ProductResource extends JsonResource
     }
 
     /**
-     * Get absolute URLs for additional images
+     * Get absolute URLs for additional images.
+     *
+     * Memakai PublicUrl agar host otomatis mengikuti ngrok/LAN yang aktif.
      */
     private function getAbsoluteAdditionalImages(): array
     {
@@ -68,12 +73,9 @@ class ProductResource extends JsonResource
             return [];
         }
 
-        $baseUrl = url('/');
-        return array_map(function ($img) use ($baseUrl) {
-            if (filter_var($img, FILTER_VALIDATE_URL)) {
-                return $img;
-            }
-            return $baseUrl . '/' . ltrim($img, '/');
-        }, $images);
+        return array_values(array_filter(array_map(
+            fn ($img) => \App\Support\PublicUrl::storageUrl($img),
+            $images
+        )));
     }
 }

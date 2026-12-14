@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -192,31 +193,70 @@ fun CartScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
-                    Text(
-                        "Keranjang",
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            "Keranjang",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            letterSpacing = (-0.3).sp
+                        )
+                        if (cartItems.isNotEmpty()) {
+                            Text(
+                                "$itemCount item siap checkout",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali")
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f), CircleShape)
+                            .clickable { navController.popBackStack() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = "Kembali",
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 },
                 actions = {
                     if (cartItems.isNotEmpty()) {
-                        IconButton(onClick = { showClearCartDialog = true }) {
+                        Row(
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable { showClearCartDialog = true }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Kosongkan keranjang",
-                                tint = MaterialTheme.colorScheme.error
+                                Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Kosongkan",
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                     navigationIconContentColor = MaterialTheme.colorScheme.onSurface
@@ -241,16 +281,25 @@ fun CartScreen(
         }
     ) { paddingValues ->
         if (cartItems.isEmpty()) {
-            EmptyCartState(
-                onBrowseClick = { navController.navigate("home") }
-            )
+            // Tanpa padding(paddingValues) konten tergambar di belakang TopAppBar
+            // sehingga bagian atas empty state terpotong.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                EmptyCartState(
+                    onBrowseClick = { navController.navigate("home") }
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 itemsIndexed(cartItems, key = { _, item -> item.product.id }) { index, cartItem ->
                     CartItemCard(
@@ -281,7 +330,7 @@ fun CartScreen(
                 
                 // Bottom spacing
                 item {
-                    Spacer(modifier = Modifier.height(80.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }
@@ -301,25 +350,21 @@ fun CartItemCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+            .padding(12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
-        ) {
-            // Product Image
-            Surface(
-                modifier = Modifier.size(90.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = Color.Transparent
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .size(86.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Image(
                     painter = rememberAsyncImagePainter(cartItem.product.getFullImageUrl(ApiConfig.getBaseUrl())),
@@ -329,128 +374,162 @@ fun CartItemCard(
                 )
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Top) {
                     Text(
                         text = cartItem.product.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                         maxLines = 2,
-                        lineHeight = 22.sp
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 19.sp
                     )
-                    Surface(
-                        onClick = onRemove,
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.10f))
+                            .clickable { onRemove() },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Close, "Hapus produk dari keranjang",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp))
-                        }
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Hapus produk dari keranjang",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 }
 
                 cartItem.variant?.takeIf { it.isNotBlank() }?.let { variant ->
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text("Varian: $variant", color = MutedSlate, fontSize = 11.sp)
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        variant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(7.dp))
 
-                Text(
-                    text = formatRupiah(cartItem.product.price),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TrifhopBlue
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            onClick = { onQuantityChange(cartItem.quantity - 1) },
-                            modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Remove, "Kurangi jumlah",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.size(width = 48.dp, height = 44.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(cartItem.quantity.toString(),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        Surface(
-                            onClick = { onQuantityChange(cartItem.quantity + 1) },
-                            enabled = cartItem.quantity < cartItem.product.stock,
-                            modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (cartItem.quantity < cartItem.product.stock)
-                                TrifhopBlue else MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Add, "Tambah jumlah",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (cartItem.quantity < cartItem.product.stock)
-                                        SurfaceWhite else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        formatRupiah(cartItem.getTotalPrice()),
-                        style = MaterialTheme.typography.titleSmall,
+                        text = formatRupiah(cartItem.product.price),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (cartItem.quantity > 1) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "x${cartItem.quantity}",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .padding(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { onQuantityChange(cartItem.quantity - 1) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Remove,
+                        "Kurangi jumlah",
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Box(
+                    modifier = Modifier.width(34.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        cartItem.quantity.toString(),
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-
-                if (cartItem.quantity >= cartItem.product.stock) {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(Icons.Default.Warning, null, tint = WarningOrange,
-                            modifier = Modifier.size(13.dp))
-                        Text("Stok maksimal",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = WarningOrange)
-                    }
+                val canAdd = cartItem.quantity < cartItem.product.stock
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(
+                            if (canAdd) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surface
+                        )
+                        .clickable(enabled = canAdd) { onQuantityChange(cartItem.quantity + 1) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        "Tambah jumlah",
+                        modifier = Modifier.size(15.dp),
+                        tint = if (canAdd) MaterialTheme.colorScheme.onPrimary
+                               else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "Total",
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    formatRupiah(cartItem.getTotalPrice()),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        if (cartItem.quantity >= cartItem.product.stock) {
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Default.Warning, null, tint = WarningOrange,
+                    modifier = Modifier.size(12.dp))
+                Text(
+                    "Stok maksimal",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WarningOrange
+                )
             }
         }
     }
@@ -466,60 +545,77 @@ fun OrderSummaryCard(
     total: Double,
     formatRupiah: (Double) -> String
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+            .padding(18.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Receipt, null, tint = TrifhopBlue,
-                    modifier = Modifier.size(20.dp))
-                Text("Ringkasan Pesanan",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface)
+                Icon(
+                    Icons.Default.Receipt,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            SummaryRow("Subtotal", formatRupiah(subtotal))
-            Spacer(modifier = Modifier.height(10.dp))
-            SummaryRow("Pengiriman", if (shipping == 0.0) "Dihitung saat checkout" else formatRupiah(shipping))
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+            Text(
+                "Ringkasan pesanan",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
+        }
 
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = TrifhopBlue.copy(alpha = 0.08f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Total",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(formatRupiah(total),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TrifhopBlue)
-                }
-            }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SummaryRow("Subtotal", formatRupiah(subtotal))
+        Spacer(modifier = Modifier.height(10.dp))
+        SummaryRow(
+            "Pengiriman",
+            if (shipping == 0.0) "Dihitung saat checkout" else formatRupiah(shipping)
+        )
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 14.dp),
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Total",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                formatRupiah(total),
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
     }
 }
@@ -551,43 +647,58 @@ fun CartBottomBar(
     onCheckout: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shadowElevation = 12.dp,
-        color = MaterialTheme.colorScheme.surface
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 16.dp,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
                 Text(
                     "$itemCount item",
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     formatRupiah(totalPrice),
-                    style = MaterialTheme.typography.titleLarge,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = TrifhopBlue
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = (-0.3).sp
                 )
             }
             Button(
                 onClick = onCheckout,
-                colors = ButtonDefaults.buttonColors(containerColor = TrifhopBlue),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.height(50.dp)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.height(50.dp),
+                contentPadding = PaddingValues(horizontal = 22.dp)
             ) {
-                Icon(Icons.Default.ShoppingCart, null,
-                    modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(10.dp))
+                Icon(
+                    Icons.Default.ShoppingBag,
+                    null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Checkout",
-                    fontSize = 17.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

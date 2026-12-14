@@ -19,15 +19,23 @@ return [
 
     'allowed_methods' => ['*'],
 
+    /*
+     * API dipakai aplikasi Android (bukan cookie-based SPA), jadi semua
+     * origin diizinkan. Origin ngrok/lan yang aktif tetap terdaftar agar
+     * panel admin yang dibuka lewat tunnel juga bisa memanggil API.
+     */
     'allowed_origins' => ['*'],
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '#^https://[a-z0-9-]+\.ngrok-free\.(app|dev)$#',
+        '#^https://[a-z0-9-]+\.ngrok\.(app|io)$#',
+    ],
 
     'allowed_headers' => ['*'],
 
     'exposed_headers' => [],
 
-    'max_age' => 0,
+    'max_age' => 3600,
 
     'supports_credentials' => false,
 

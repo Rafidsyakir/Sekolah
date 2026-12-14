@@ -7,6 +7,7 @@ import com.example.trifhop.data.model.Product
 import com.example.trifhop.data.network.RetrofitClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -21,6 +22,7 @@ class MainViewModel : ViewModel() {
     private val _categories = MutableStateFlow<List<Category>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
     private val _errorMessage = MutableStateFlow<String?>(null)
+    private var fetchJob: Job? = null
     
     // Public immutable state
     val products: StateFlow<List<Product>> = _products.asStateFlow()
@@ -37,21 +39,26 @@ class MainViewModel : ViewModel() {
      * Fetch semua data (products + categories) dari API
      */
     private fun fetchAllData() {
-        viewModelScope.launch {
+        if (fetchJob?.isActive == true) return
+        fetchJob = viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
             
             try {
                 // Fetch categories
                 val categoriesResult = RetrofitClient.apiService.getCategories()
-                if (categoriesResult.isSuccessful && categoriesResult.body() != null) {
+                if (categoriesResult.isSuccessful) {
                     _categories.value = categoriesResult.body()?.data ?: emptyList()
+                } else {
+                    _errorMessage.value = "Gagal memuat kategori (${categoriesResult.code()})"
                 }
                 
                 // Fetch products
                 val productsResult = RetrofitClient.apiService.getProducts()
-                if (productsResult.isSuccessful && productsResult.body() != null) {
+                if (productsResult.isSuccessful) {
                     _products.value = productsResult.body()?.data ?: emptyList()
+                } else {
+                    _errorMessage.value = "Gagal memuat produk (${productsResult.code()})"
                 }
                 
             } catch (e: Exception) {

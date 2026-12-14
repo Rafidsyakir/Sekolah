@@ -1,8 +1,8 @@
 package com.example.trifhop.ui.screens
 
-import android.util.Patterns
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.trifhop.data.local.SharedPrefsManager
 import com.example.trifhop.data.local.UserPreferences
@@ -35,10 +36,14 @@ import com.example.trifhop.data.model.RegisterRequest
 import com.example.trifhop.data.model.ResendOtpRequest
 import com.example.trifhop.data.model.VerifyOtpRequest
 import com.example.trifhop.data.network.RetrofitClient
+import com.example.trifhop.ui.components.SliderPuzzleCaptchaCard
+import com.example.trifhop.ui.components.StudioEyebrow
 import com.example.trifhop.ui.components.TrifhopPrimaryButton
 import com.example.trifhop.ui.components.TrifhopTextField
 import com.example.trifhop.ui.theme.*
 import com.example.trifhop.utils.ApiErrorParser
+import com.example.trifhop.utils.AuthInputValidator
+import com.example.trifhop.viewmodel.CaptchaViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,6 +72,16 @@ fun RegisterScreen(
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
+    // Error per field + captcha
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var passwordConfirmationError by remember { mutableStateOf<String?>(null) }
+    var captchaSlider by rememberSaveable { mutableStateOf(0f) }
+    var turnstileToken by remember { mutableStateOf<String?>(null) }
+    val captchaViewModel: CaptchaViewModel = viewModel()
+    val captchaState by captchaViewModel.state.collectAsState()
+
     // Data verifikasi OTP
     var pendingEmail by rememberSaveable { mutableStateOf("") }
     var otp by rememberSaveable { mutableStateOf("") }
@@ -88,6 +103,9 @@ fun RegisterScreen(
         otp = ""
         errorMessage = null
         infoMessage = null
+        captchaViewModel.refresh()
+        captchaSlider = 0f
+        turnstileToken = null
     }
 
     // Hitung mundur untuk tombol "kirim ulang kode".
@@ -103,6 +121,9 @@ fun RegisterScreen(
         otp = ""
         errorMessage = null
         infoMessage = null
+        captchaViewModel.refresh()
+        captchaSlider = 0f
+        turnstileToken = null
     }
 
     Box(
@@ -147,27 +168,33 @@ fun RegisterScreen(
             // Logo
             Box(
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(84.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape)
+                    .padding(4.dp)
                     .background(
-                        Brush.linearGradient(listOf(Emerald, EmeraldDark)),
+                        Brush.linearGradient(listOf(TrifhopForest, ObsidianPanel3)),
                         CircleShape
-                    ),
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (step == 1) Icons.Default.PersonAdd else Icons.Default.MarkEmailRead,
                     contentDescription = null,
-                    modifier = Modifier.size(38.dp),
-                    tint = SurfaceWhite
+                    modifier = Modifier.size(32.dp),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            StudioEyebrow(if (step == 1) "Pendaftaran" else "Verifikasi")
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = if (step == 1) "Buat Akun" else "Verifikasi Email",
-                fontSize = 26.sp,
+                fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.6).sp,
                 color = Charcoal
             )
             Spacer(modifier = Modifier.height(5.dp))
@@ -189,7 +216,10 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
+                )
             ) {
                 Column(
                     modifier = Modifier
@@ -202,19 +232,23 @@ fun RegisterScreen(
 
                         TrifhopTextField(
                             value = name,
-                            onValueChange = { name = it; errorMessage = null },
+                            onValueChange = { name = it; nameError = null; errorMessage = null },
                             label = "Nama Lengkap",
                             placeholder = "Nama kamu",
-                            leadingIcon = Icons.Default.Person
+                            leadingIcon = Icons.Default.Person,
+                            isError = nameError != null,
+                            supportingText = nameError
                         )
 
                         TrifhopTextField(
                             value = email,
-                            onValueChange = { email = it; errorMessage = null },
+                            onValueChange = { email = it; emailError = null; errorMessage = null },
                             label = "Email",
                             placeholder = "nama@email.com",
                             leadingIcon = Icons.Default.Email,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            isError = emailError != null,
+                            supportingText = emailError
                         )
 
                         TrifhopTextField(
@@ -226,10 +260,12 @@ fun RegisterScreen(
 
                         TrifhopTextField(
                             value = password,
-                            onValueChange = { password = it; errorMessage = null },
+                            onValueChange = { password = it; passwordError = null; errorMessage = null },
                             label = "Kata Sandi",
-                            placeholder = "Minimal 6 karakter",
+                            placeholder = "Min. 8 karakter",
                             leadingIcon = Icons.Default.Lock,
+                            isError = passwordError != null,
+                            supportingText = passwordError ?: "Gunakan huruf, angka, dan simbol.",
                             trailingIcon = {
                                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                     Icon(
@@ -245,10 +281,12 @@ fun RegisterScreen(
 
                         TrifhopTextField(
                             value = passwordConfirmation,
-                            onValueChange = { passwordConfirmation = it; errorMessage = null },
+                            onValueChange = { passwordConfirmation = it; passwordConfirmationError = null; errorMessage = null },
                             label = "Konfirmasi Kata Sandi",
                             placeholder = "Ulangi kata sandi",
                             leadingIcon = Icons.Default.Lock,
+                            isError = passwordConfirmationError != null,
+                            supportingText = passwordConfirmationError,
                             trailingIcon = {
                                 IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
                                     Icon(
@@ -260,6 +298,24 @@ fun RegisterScreen(
                             },
                             visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+
+                        SliderPuzzleCaptchaCard(
+                            state = captchaState,
+                            sliderRatio = captchaSlider,
+                            onSliderChange = { captchaSlider = it; errorMessage = null },
+                            onRefresh = {
+                                captchaViewModel.refresh()
+                                captchaSlider = 0f
+                                turnstileToken = null
+                            },
+                            turnstileToken = turnstileToken,
+                            onTurnstileToken = { turnstileToken = it; errorMessage = null },
+                            onTurnstileError = { turnstileToken = null; errorMessage = it },
+                            onTurnstileExpired = {
+                                turnstileToken = null
+                                errorMessage = "Verifikasi Turnstile kedaluwarsa. Selesaikan ulang."
+                            }
                         )
 
                         // Error Message
@@ -281,28 +337,39 @@ fun RegisterScreen(
                             onClick = {
                                 val trimmedName = name.trim()
                                 val trimmedEmail = email.trim()
-                                when {
-                                    trimmedName.isBlank() || trimmedEmail.isBlank() ||
-                                        password.isBlank() || passwordConfirmation.isBlank() -> {
-                                        errorMessage = "Lengkapi semua data terlebih dahulu."
-                                        return@TrifhopPrimaryButton
-                                    }
-                                    !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() -> {
-                                        errorMessage = "Format email tidak valid."
-                                        return@TrifhopPrimaryButton
-                                    }
-                                    password.length < 6 -> {
-                                        errorMessage = "Kata sandi minimal 6 karakter."
-                                        return@TrifhopPrimaryButton
-                                    }
-                                    password != passwordConfirmation -> {
-                                        errorMessage = "Konfirmasi kata sandi tidak cocok."
-                                        return@TrifhopPrimaryButton
-                                    }
+
+                                nameError = AuthInputValidator.nameError(trimmedName)
+                                emailError = AuthInputValidator.emailError(trimmedEmail)
+                                passwordError = AuthInputValidator.passwordError(password)
+                                passwordConfirmationError = if (password != passwordConfirmation) {
+                                    "Konfirmasi kata sandi tidak cocok."
+                                } else {
+                                    null
+                                }
+                                errorMessage = null
+
+                                if (nameError != null || emailError != null ||
+                                    passwordError != null || passwordConfirmationError != null
+                                ) {
+                                    return@TrifhopPrimaryButton
+                                }
+
+                                val challenge = captchaState.challenge
+                                if (challenge == null || captchaState.isLoading) {
+                                    errorMessage = "Captcha belum siap. Tunggu sebentar atau muat ulang."
+                                    if (!captchaState.isLoading) captchaViewModel.refresh()
+                                    return@TrifhopPrimaryButton
+                                }
+                                if (challenge.requiresTurnstile && turnstileToken.isNullOrBlank()) {
+                                    errorMessage = "Selesaikan verifikasi Turnstile terlebih dahulu."
+                                    return@TrifhopPrimaryButton
+                                }
+                                if (challenge.requiresSlider && captchaSlider <= 0.02f) {
+                                    errorMessage = "Geser slider sampai potongan masuk ke celah captcha."
+                                    return@TrifhopPrimaryButton
                                 }
 
                                 isLoading = true
-                                errorMessage = null
                                 infoMessage = null
 
                                 scope.launch {
@@ -312,7 +379,11 @@ fun RegisterScreen(
                                                 name = trimmedName,
                                                 email = trimmedEmail,
                                                 password = password,
-                                                referralCode = referralCodeInput.trim().ifBlank { null }
+                                                passwordConfirmation = passwordConfirmation,
+                                                referralCode = referralCodeInput.trim().ifBlank { null },
+                                                captchaId = challenge.captchaId,
+                                                sliderRatio = if (challenge.requiresSlider) captchaSlider else null,
+                                                turnstileToken = turnstileToken
                                             )
                                         )
                                         val body = response.body()
@@ -325,10 +396,24 @@ fun RegisterScreen(
                                             step = 2
                                             infoMessage = body.message.ifBlank { null }
                                         } else {
-                                            errorMessage = if (response.isSuccessful) {
-                                                body?.message ?: "Gagal mengirim kode OTP"
+                                            if (response.isSuccessful) {
+                                                errorMessage = body?.message ?: "Gagal mengirim kode OTP"
                                             } else {
-                                                ApiErrorParser.parse(response, "Gagal mengirim kode OTP").message
+                                                val parsed = ApiErrorParser.parse(response, "Gagal mengirim kode OTP")
+                                                nameError = parsed.fieldErrors["name"]
+                                                emailError = parsed.fieldErrors["email"]
+                                                passwordError = parsed.fieldErrors["password"]
+                                                passwordConfirmationError = parsed.fieldErrors["password_confirmation"]
+
+                                                if (parsed.fieldErrors.containsKey("captcha_id") ||
+                                                    parsed.fieldErrors.containsKey("slider_ratio") ||
+                                                    parsed.fieldErrors.containsKey("turnstile_token")
+                                                ) {
+                                                    captchaViewModel.refresh()
+                                                    captchaSlider = 0f
+                                                    turnstileToken = null
+                                                }
+                                                errorMessage = parsed.message
                                             }
                                         }
                                     } catch (e: Exception) {

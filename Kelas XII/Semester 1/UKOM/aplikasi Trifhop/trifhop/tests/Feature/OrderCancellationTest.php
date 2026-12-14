@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\CouponUsage;
+use App\Models\PointsLedger;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
@@ -200,27 +203,99 @@ class OrderCancellationTest extends TestCase
         ]);
 
         $this->mock(PaymentRefundService::class, function ($mock): void {
-            $mock->shouldReceive('refund')->once()->andReturn([
-                'attempted' => true,
-                'status' => 'succeeded',
-                'message' => 'Dana berhasil direfund.',
-            ]);
+            $mock->shouldReceive('refund')->once()->andReturnUsing(function (Transaction $order): array {
+                $order->update([
+                    'payment_status' => 'REFUNDED',
+                    'refund_status' => 'succeeded',
+                ]);
+
+                return [
+                    'attempted' => true,
+                    'status' => 'succeeded',
+                    'message' => 'Dana berhasil direfund.',
+                ];
+            });
         });
 
         $grossAmount = '50000.00';
-        $this->postJson('/api/midtrans/notification', [
+        $payload = [
             'order_id' => $midtransOrderId,
             'transaction_status' => 'settlement',
             'gross_amount' => $grossAmount,
             'signature_key' => hash('sha512', $midtransOrderId . 'settlement' . $grossAmount . 'test-server-key'),
-        ])->assertOk()->assertJsonPath('success', true);
+        ];
+
+        $this->postJson('/api/midtrans/notification', $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        // Notifikasi settlement duplikat tidak boleh memicu refund kedua.
+        $this->postJson('/api/midtrans/notification', $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true);
 
         $this->assertSame(5, $product->refresh()->stock);
+        $this->assertSame('REFUNDED', $order->refresh()->payment_status);
         $this->assertSame(0, $product->reserved_stock);
         $this->assertDatabaseHas('app_notifications', [
             'user_id' => $buyer->id,
             'type' => 'order_refunded',
         ]);
+    }
+
+    public function test_expire_notification_cancels_order_and_restores_points_and_coupon_once(): void
+    {
+        config(['services.midtrans.server_key' => 'test-server-key']);
+
+        $buyer = $this->user('buyer.expire.notify@example.com');
+        $seller = $this->user('seller.expire.notify@example.com', 'seller');
+        $product = $this->product($seller, 5, 1);
+        $buyer->update(['points' => 20]);
+
+        $coupon = Coupon::create([
+            'code' => 'NOTIFY10',
+            'type' => 'fixed',
+            'value' => 5000,
+            'minimum_purchase' => 0,
+            'used_count' => 1,
+            'is_active' => true,
+            'per_user_limit' => 1,
+        ]);
+
+        $midtransOrderId = 'MID-EXPIRE-' . uniqid();
+        $order = $this->order($buyer, $product, [
+            'midtrans_order_id' => $midtransOrderId,
+            'coupon_code' => $coupon->code,
+            'points_used' => 10,
+            'points_discount' => 5000,
+        ]);
+
+        CouponUsage::create([
+            'coupon_id' => $coupon->id,
+            'user_id' => $buyer->id,
+            'transaction_id' => $order->id,
+        ]);
+
+        $grossAmount = '50000.00';
+        $payload = [
+            'order_id' => $midtransOrderId,
+            'transaction_status' => 'expire',
+            'gross_amount' => $grossAmount,
+            'signature_key' => hash('sha512', $midtransOrderId . 'expire' . $grossAmount . 'test-server-key'),
+        ];
+
+        $this->postJson('/api/midtrans/notification', $payload)->assertOk();
+        $this->postJson('/api/midtrans/notification', $payload)->assertOk();
+
+        $this->assertSame('cancelled', $order->refresh()->status);
+        $this->assertSame('EXPIRED', $order->payment_status);
+        $this->assertSame(0, $product->refresh()->reserved_stock);
+        $this->assertSame(30, $buyer->refresh()->points);
+        $this->assertSame(0, $coupon->refresh()->used_count);
+        $this->assertDatabaseMissing('coupon_usages', ['transaction_id' => $order->id]);
+        $this->assertSame(1, PointsLedger::where('transaction_id', $order->id)
+            ->where('type', 'refund')
+            ->count());
     }
 
     public function test_finished_order_cannot_be_cancelled(): void

@@ -15,7 +15,7 @@ class CartController extends Controller
             ->where('user_id', $request->user()->id)
             ->latest()
             ->get()
-            ->filter(fn (CartItem $item) => $item->product !== null)
+            ->filter(fn (CartItem $item) => $item->product !== null && ($item->product->sale_type ?? 'fixed') === 'fixed')
             ->values()
             ->map(fn (CartItem $item) => [
                 'id' => $item->id,
@@ -40,7 +40,18 @@ class CartController extends Controller
         ]);
 
         $product = Product::find($validated['product_id']);
+        if (!$product) {
+            return response()->json(['success' => false, 'message' => 'Produk tidak ditemukan'], 422);
+        }
         $quantity = (int) ($validated['quantity'] ?? 1);
+
+        if (($product->sale_type ?? 'fixed') === 'auction') {
+            return response()->json(['success' => false, 'message' => 'Barang lelang tidak bisa dibeli lewat keranjang. Ikuti lelangnya dari halaman detail.'], 422);
+        }
+
+        if (($product->review_status ?? 'approved') !== 'approved') {
+            return response()->json(['success' => false, 'message' => 'Produk belum disetujui untuk dijual'], 422);
+        }
 
         $available = (int) $product->stock - (int) $product->reserved_stock;
         if ($product->status !== 'available' || $available <= 0) {
@@ -110,7 +121,7 @@ class CartController extends Controller
 
         foreach ($validated['items'] as $row) {
             $product = Product::find($row['product_id']);
-            if (!$product) {
+            if (!$product || ($product->sale_type ?? 'fixed') === 'auction') {
                 continue;
             }
 

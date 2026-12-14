@@ -31,14 +31,14 @@
 
 <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
     @foreach([
-        ['label' => 'Total pesanan', 'value' => number_format($totalOrders), 'icon' => 'shopping_bag', 'tone' => 'indigo'],
-        ['label' => 'Pesanan selesai', 'value' => number_format($finishedOrders), 'icon' => 'task_alt', 'tone' => 'emerald'],
-        ['label' => 'Total belanja', 'value' => 'Rp ' . number_format($totalSpent, 0, ',', '.'), 'icon' => 'payments', 'tone' => 'violet'],
-        ['label' => 'Poin aktif', 'value' => number_format((int) $customer->points), 'icon' => 'stars', 'tone' => 'amber'],
+        ['label' => 'Total pesanan', 'value' => number_format($totalOrders), 'icon' => 'shopping_bag', 'classes' => 'bg-indigo-50 text-indigo-700'],
+        ['label' => 'Pesanan selesai', 'value' => number_format($finishedOrders), 'icon' => 'task_alt', 'classes' => 'bg-emerald-50 text-emerald-700'],
+        ['label' => 'Total belanja', 'value' => 'Rp ' . number_format($totalSpent, 0, ',', '.'), 'icon' => 'payments', 'classes' => 'bg-violet-50 text-violet-700'],
+        ['label' => 'Poin aktif', 'value' => number_format((int) $customer->points), 'icon' => 'stars', 'classes' => 'bg-amber-50 text-amber-700'],
     ] as $stat)
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:p-5">
             <div class="flex items-start justify-between">
-                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-{{ $stat['tone'] }}-50 text-{{ $stat['tone'] }}-700 lg:h-10 lg:w-10"><span class="material-symbols-outlined">{{ $stat['icon'] }}</span></span>
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg {{ $stat['classes'] }} lg:h-10 lg:w-10"><span class="material-symbols-outlined">{{ $stat['icon'] }}</span></span>
             </div>
             <p class="mt-3 text-[11px] font-semibold leading-snug text-slate-500 sm:text-xs">{{ $stat['label'] }}</p>
             <h3 class="mt-1 break-words text-lg font-bold text-slate-900 sm:text-2xl">{{ $stat['value'] }}</h3>

@@ -17,20 +17,42 @@ class StoreController extends Controller
     {
         $seller = User::find($id);
 
-        if (!$seller || $seller->isAdmin()) {
+        if (!$seller) {
             return response()->json([
                 'success' => false,
                 'message' => 'Toko tidak ditemukan',
             ], 404);
         }
 
-        $products = Product::with(['category', 'seller'])
+        // Produk jual langsung di toko.
+        $fixedProducts = Product::with(['category', 'seller', 'auction'])
             ->where('user_id', $seller->id)
             ->where('review_status', 'approved')
             ->where('status', 'available')
+            ->where('sale_type', 'fixed')
             ->whereColumn('stock', '>', 'reserved_stock')
             ->latest()
             ->get();
+
+        // Produk lelang yang masih berjalan juga tampil di halaman toko.
+        $auctionProducts = Product::with(['category', 'seller', 'auction'])
+            ->where('user_id', $seller->id)
+            ->where('review_status', 'approved')
+            ->where('sale_type', 'auction')
+            ->whereHas('auction', function ($query): void {
+                $query->where('status', 'active')->where('ends_at', '>', now());
+            })
+            ->latest()
+            ->get();
+
+        $products = $fixedProducts->concat($auctionProducts)->values();
+
+        // Kartu toko menampilkan harga penawaran terkini untuk produk lelang.
+        $products->each(function (Product $product): void {
+            if ($product->sale_type === 'auction' && $product->auction) {
+                $product->price = (int) ($product->auction->current_price ?? $product->price);
+            }
+        });
 
         $reviews = ProductReview::query()
             ->whereHas('product', function ($query) use ($seller): void {

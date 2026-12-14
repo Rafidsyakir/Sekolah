@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Auction;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
@@ -15,6 +16,7 @@ class DashboardController extends Controller
     {
         // Total Revenue dari finished transactions
         $totalRevenue = Transaction::where('status', 'finished')
+            ->paid()
             ->sum('total_price');
 
         // Total Orders (semua transaksi)
@@ -23,7 +25,7 @@ class DashboardController extends Controller
         // Jumlah unit terjual dari pesanan yang sudah selesai.
         // Menghitung unit, bukan status produk, agar konsisten dengan laporan.
         $soldProducts = TransactionDetail::whereHas('transaction', function ($query): void {
-            $query->where('status', 'finished');
+            $query->where('status', 'finished')->paid();
         })->sum('quantity');
 
         // Total stok pakaian yang masih available
@@ -36,8 +38,18 @@ class DashboardController extends Controller
         $pendingOrders = Transaction::where('status', 'pending')->count();
 
         // Poin beredar & moderasi produk
-        $pointsOutstanding = User::sum('points');
+        $pointsOutstanding = (int) User::where('role', 'customer')->sum('points');
         $pendingModeration = Product::where('review_status', 'pending_review')->count();
+        $pendingAuctions = Auction::where('status', 'pending_review')->count();
+        $activeAuctions = Auction::where('status', 'active')->where('ends_at', '>', now())->count();
+
+        // Lelang aktif untuk papan live di dasbor.
+        $liveAuctions = Auction::with(['product', 'seller'])
+            ->where('status', 'active')
+            ->where('ends_at', '>', now())
+            ->orderBy('ends_at')
+            ->take(4)
+            ->get();
 
         // Sales Analytics - Monthly untuk 6 bulan terakhir (SQLite compatible)
         $salesByMonth = Transaction::select(
@@ -46,6 +58,7 @@ class DashboardController extends Controller
                 DB::raw('COUNT(*) as count')
             )
             ->where('status', 'finished')
+            ->paid()
             ->where('ordered_at', '>=', now()->subMonths(6))
             ->groupBy('month')
             ->orderBy('month', 'asc')
@@ -63,6 +76,7 @@ class DashboardController extends Controller
             ->join('transaction_details', 'products.id', '=', 'transaction_details.product_id')
             ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
             ->where('transactions.status', 'finished')
+            ->whereRaw("UPPER(transactions.payment_status) IN ('PAID', 'SETTLEMENT', 'CAPTURE')")
             ->groupBy('products.id')
             ->orderBy('sales_count', 'desc')
             ->take(5)
@@ -77,6 +91,9 @@ class DashboardController extends Controller
             'pendingOrders',
             'pointsOutstanding',
             'pendingModeration',
+            'pendingAuctions',
+            'activeAuctions',
+            'liveAuctions',
             'salesByMonth',
             'recentTransactions',
             'topProducts'

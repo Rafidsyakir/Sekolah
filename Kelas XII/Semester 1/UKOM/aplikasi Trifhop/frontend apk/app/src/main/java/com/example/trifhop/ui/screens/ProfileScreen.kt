@@ -78,14 +78,18 @@ fun ProfileScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
-                    Text(
-                        "Profil",
-                        fontWeight = FontWeight.Bold,
-                        color = Charcoal,
-                        fontSize = 18.sp
-                    )
+                    Column {
+                        StudioEyebrow("Akun", color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "Profil",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Charcoal,
+                            fontSize = 19.sp,
+                            letterSpacing = (-0.2).sp
+                        )
+                    }
                 },
                 actions = {
                     IconButton(onClick = { navController.navigate(Screen.Settings.route) }) {
@@ -177,15 +181,15 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     "Dana penjualan & saldo aktif",
-                                    color = Color(0xFF94A3B8),
+                                    color = Color.White.copy(alpha = 0.62f),
                                     fontSize = 11.sp
                                 )
                                 Button(
                                     onClick = { navController.navigate(Screen.Wallet.route) },
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Emerald,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                        containerColor = StudioMintOnDark,
+                                        contentColor = ObsidianBg
                                     ),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
@@ -231,6 +235,13 @@ fun ProfileScreen(
                                 title = "Barang Jualan Saya",
                                 subtitle = "Kelola produk konsinyasi & status moderasi",
                                 onClick = { navController.navigate(Screen.MyProducts.route) }
+                            )
+                            SurfaceDivider(Modifier.padding(horizontal = 16.dp))
+                            ProfileMenuItem(
+                                icon = Icons.Outlined.Gavel,
+                                title = "Lelang Saya",
+                                subtitle = "Kelola lelang & pantau bid yang kamu pasang",
+                                onClick = { navController.navigate(Screen.MyAuctions.route) }
                             )
                             SurfaceDivider(Modifier.padding(horizontal = 16.dp))
                             ProfileMenuItem(
@@ -357,6 +368,18 @@ fun ProfileScreen(
                     answer = "Buka Dompet & Saldo → Tarik Saldo. Masukkan nominal minimal Rp 10.000 dan data rekening bank."
                 )
                 FaqItem(
+                    question = "Bagaimana cara mengikuti lelang?",
+                    answer = "Buka menu Lelang, pilih barang yang sedang live, lalu tekan Pasang Tawaran. Tawaran harus minimal sesuai kelipatan yang tertera dan tidak dapat dibatalkan."
+                )
+                FaqItem(
+                    question = "Apa yang terjadi jika saya menang lelang?",
+                    answer = "Pesanan otomatis dibuat setelah lelang berakhir. Selesaikan pembayaran dalam 24 jam melalui halaman detail lelang. Jika lewat batas waktu, pesanan dibatalkan dan barang dapat ditawarkan ke penawar berikutnya."
+                )
+                FaqItem(
+                    question = "Bisakah alamat pengiriman lelang diubah?",
+                    answer = "Bisa sebelum pembayaran. Buka detail lelang yang kamu menangkan, tekan Ubah alamat pada kartu pemenang, lalu pilih alamat pengiriman."
+                )
+                FaqItem(
                     question = "Apakah pembayaran aman?",
                     answer = "Pembayaran diproses melalui Midtrans di dalam aplikasi. Dana ditahan hingga pembeli mengonfirmasi barang diterima."
                 )
@@ -444,26 +467,29 @@ private fun ProfileHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(58.dp)
-                    .background(SlateDark, CircleShape),
+                    .size(56.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = name.trim().firstOrNull()?.uppercase() ?: "T",
-                    color = OnDark,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
 
             Spacer(Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
+                StudioEyebrow("Thrifter")
+                Spacer(Modifier.height(3.dp))
                 Text(
                     name,
                     color = Charcoal,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1
                 )
                 Spacer(Modifier.height(3.dp))
@@ -480,20 +506,28 @@ private fun ProfileHeader(
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        "Member Trifhop",
+                        "MEMBER TRIFHOP",
                         color = SuccessGreen,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
                     )
                 }
             }
 
-            Icon(
-                Icons.Outlined.Settings,
-                contentDescription = "Buka pengaturan akun",
-                tint = MutedSlate,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .background(InputFill, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = "Buka pengaturan akun",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
     }
 }
@@ -519,16 +553,17 @@ private fun ProfileMenuItem(
             modifier = Modifier
                 .size(40.dp)
                 .background(
-                    if (tint == ErrorRed) ErrorRed.copy(alpha = 0.12f) else SoftNeutral,
-                    CircleShape
+                    if (tint == ErrorRed) ErrorRed.copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape(12.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (tint == ErrorRed) ErrorRed else Emerald,
-                modifier = Modifier.size(20.dp)
+                tint = if (tint == ErrorRed) ErrorRed else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp)
             )
         }
 
@@ -565,7 +600,7 @@ private fun ProfileMenuItem(
             Icon(
                 Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color(0xFFCBD5E1),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
         }

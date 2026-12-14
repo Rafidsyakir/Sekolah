@@ -42,6 +42,7 @@ import com.example.trifhop.data.repository.CouponRepository
 import com.example.trifhop.data.repository.OrderRepository
 import com.example.trifhop.ui.components.TrifhopTextField
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -54,9 +55,20 @@ fun CheckoutScreen(
     navController: NavController,
     cartManager: CartManager,
     orderRepository: OrderRepository,
-    userPreferences: UserPreferences
+    userPreferences: UserPreferences,
+    buyNowProductId: Int? = null,
+    buyNowQuantity: Int = 1,
+    buyNowVariant: String? = null
 ) {
-    val cartItems = remember { cartManager.getCartItems() }
+    val isBuyNow = buyNowProductId != null
+    var cartItems by remember(buyNowProductId) {
+        mutableStateOf(
+            if (buyNowProductId == null) cartManager.getCartItems()
+            else emptyList()
+        )
+    }
+    var isLoadingBuyNow by remember(buyNowProductId) { mutableStateOf(buyNowProductId != null) }
+    var buyNowError by remember(buyNowProductId) { mutableStateOf<String?>(null) }
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }
     var shippingAddress by remember { mutableStateOf("") }
@@ -87,6 +99,36 @@ fun CheckoutScreen(
     val couponRepository = remember { CouponRepository(RetrofitClient.apiService) }
     val formatter = remember { NumberFormat.getNumberInstance(Locale("id", "ID")).apply { maximumFractionDigits = 0 } }
     fun formatRupiah(amount: Double) = "Rp ${formatter.format(amount.toLong())}"
+
+    // Beli langsung: ambil data produk terbaru tanpa menyentuh keranjang pengguna.
+    LaunchedEffect(buyNowProductId, buyNowQuantity, buyNowVariant) {
+        val id = buyNowProductId ?: return@LaunchedEffect
+        isLoadingBuyNow = true
+        buyNowError = null
+        val token = userPreferences.getToken()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { "Bearer $it" }
+        val response = runCatching {
+            RetrofitClient.apiService.getProductDetail(token, id)
+        }.getOrNull()
+        val detail = response?.body()?.data
+
+        if (response?.isSuccessful == true && detail != null) {
+            if (!detail.isAvailable()) {
+                buyNowError = "Produk ini sudah tidak tersedia untuk dibeli. Silakan pilih produk lain."
+            } else {
+                val quantity = buyNowQuantity.coerceIn(1, detail.stock)
+                val variant = buyNowVariant
+                    ?.takeIf { it.isNotBlank() }
+                    ?: detail.size?.takeIf { it.isNotBlank() }
+                cartItems = listOf(CartManager.CartItem(detail, quantity, variant))
+            }
+        } else {
+            buyNowError = response?.body()?.message
+                ?: "Gagal memuat produk untuk checkout. Periksa koneksi lalu coba lagi."
+        }
+        isLoadingBuyNow = false
+    }
 
     // Harga nego yang sudah diterima penjual otomatis dipakai saat checkout.
     LaunchedEffect(Unit) {
@@ -120,8 +162,8 @@ fun CheckoutScreen(
     val pointsDiscount = pointsUsed * 500.0
     val total = (subtotal + shippingFee - couponDiscount - pointsDiscount).coerceAtLeast(0.0)
 
-    LaunchedEffect(cartItems.isEmpty()) {
-        if (cartItems.isEmpty()) navController.popBackStack()
+    LaunchedEffect(isBuyNow, cartItems.isEmpty(), isLoadingBuyNow, buyNowError) {
+        if (!isBuyNow && cartItems.isEmpty()) navController.popBackStack()
     }
 
     // Alamat utama dimuat otomatis; isian manual tidak diperlukan lagi
@@ -210,7 +252,8 @@ fun CheckoutScreen(
             it == "SUCCESS" || it == "PAID" || it == "SETTLEMENT" || it == "CAPTURE"
         } || result.getOrNull()?.status?.lowercase(Locale.ROOT) == "finished")
         if (paid) {
-            cartManager.clearCart()
+            // Beli langsung tidak boleh mengosongkan keranjang yang sudah dimiliki pembeli.
+            if (!isBuyNow) cartManager.clearCart()
             showPayment = false
             showSuccess = true
         } else {
@@ -222,8 +265,15 @@ fun CheckoutScreen(
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
-                title = { Text("Checkout", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 18.sp) },
+            TrifhopTopBar(
+                title = {
+                    Text(
+                        if (isBuyNow) "Beli Langsung" else "Checkout",
+                        fontWeight = FontWeight.Bold,
+                        color = Charcoal,
+                        fontSize = 18.sp
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Charcoal)
@@ -240,8 +290,17 @@ fun CheckoutScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Total Pembayaran", color = MutedSlate, fontSize = 11.sp)
-                        Text(formatRupiah(total), color = Charcoal, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (isLoadingBuyNow) "Menyiapkan pesanan..." else "Total Pembayaran",
+                            color = MutedSlate,
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            if (isLoadingBuyNow) "—" else formatRupiah(total),
+                            color = Charcoal,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                     Button(
                         onClick = {
@@ -300,7 +359,7 @@ fun CheckoutScreen(
                                 isProcessing = false
                             }
                         },
-                        enabled = !isProcessing,
+                        enabled = !isProcessing && !isLoadingBuyNow && buyNowError == null && cartItems.isNotEmpty(),
                         modifier = Modifier.height(48.dp).widthIn(min = 150.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
@@ -312,8 +371,48 @@ fun CheckoutScreen(
             }
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+        if (isLoadingBuyNow) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(color = IndigoPrimary)
+                    Text("Menyiapkan checkout...", color = Charcoal, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Mengambil data produk terbaru.", color = MutedSlate, fontSize = 12.sp)
+                }
+            }
+        } else if (buyNowError != null) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Checkout tidak tersedia", color = Charcoal, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        buyNowError ?: "Produk tidak dapat dibeli saat ini.",
+                        color = MutedSlate,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = { navController.popBackStack() },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                    ) { Text("Kembali ke produk", fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -536,6 +635,7 @@ fun CheckoutScreen(
                     SummaryRow("Total", formatRupiah(total), bold = true)
                 }
             }
+            }
         }
     }
 
@@ -598,7 +698,7 @@ private fun SummaryRow(label: String, value: String, bold: Boolean = false) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun MidtransPaymentDialog(paymentUrl: String, isChecking: Boolean, onClose: () -> Unit, onCheckStatus: () -> Unit) {
+internal fun MidtransPaymentDialog(paymentUrl: String, isChecking: Boolean, onClose: () -> Unit, onCheckStatus: () -> Unit) {
     var isLoading by remember { mutableStateOf(true) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = SurfaceWhite) {

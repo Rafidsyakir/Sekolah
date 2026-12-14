@@ -13,7 +13,14 @@ import retrofit2.http.*
 interface ApiService {
     
     // ========== AUTH ENDPOINTS ==========
-    
+
+    /**
+     * GET /api/auth/captcha
+     * Slider puzzle captcha sekali pakai untuk register & lupa kata sandi.
+     */
+    @GET("auth/captcha")
+    suspend fun getCaptcha(): Response<CaptchaResponse>
+
     /**
      * POST /api/register
      * Register new user
@@ -260,7 +267,8 @@ interface ApiService {
      */
     @GET("products")
     suspend fun getProducts(
-        @Query("category_id") categoryId: Int? = null
+        @Query("category_id") categoryId: Int? = null,
+        @Query("seller_id") sellerId: Int? = null
     ): Response<ProductResponse>
     
     /**
@@ -268,7 +276,10 @@ interface ApiService {
      * Mengambil detail produk berdasarkan ID
      */
     @GET("products/{id}")
-    suspend fun getProductDetail(@Path("id") productId: Int): Response<ProductDetailResponse>
+    suspend fun getProductDetail(
+        @Header("Authorization") token: String? = null,
+        @Path("id") productId: Int
+    ): Response<ProductDetailResponse>
 
     @GET("my-products")
     suspend fun getMyProducts(@Header("Authorization") token: String): Response<ProductResponse>
@@ -286,6 +297,16 @@ interface ApiService {
     suspend fun submitProductWithImages(
         @Header("Authorization") token: String,
         @Part image: MultipartBody.Part,
+        @Part additionalImages: List<MultipartBody.Part>,
+        @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>
+    ): Response<ProductDetailResponse>
+
+    @Multipart
+    @POST("my-products/{id}/resubmit")
+    suspend fun resubmitProduct(
+        @Header("Authorization") token: String,
+        @Path("id") productId: Int,
+        @Part image: MultipartBody.Part?,
         @Part additionalImages: List<MultipartBody.Part>,
         @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>
     ): Response<ProductDetailResponse>
@@ -427,6 +448,95 @@ interface ApiService {
         @Query("status") status: String? = null,
         @Query("page") page: Int = 1
     ): Response<SellerEarningsResponse>
+
+    // ========== AUCTION / LELANG ENDPOINTS ==========
+
+    @GET("auctions")
+    suspend fun getAuctions(
+        @Query("status") status: String? = null,
+        @Query("category_id") categoryId: Int? = null,
+        @Query("seller_id") sellerId: Int? = null,
+        @Query("search") search: String? = null,
+        @Header("Authorization") token: String? = null
+    ): Response<AuctionListResponse>
+
+    @GET("auctions/{id}")
+    suspend fun getAuctionDetail(
+        @Path("id") auctionId: Int,
+        @Header("Authorization") token: String? = null
+    ): Response<AuctionDetailResponse>
+
+    @POST("auctions/{id}/bids")
+    suspend fun placeBid(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int,
+        @Body request: AuctionBidRequest
+    ): Response<AuctionActionResponse>
+
+    @POST("auctions/{id}/buyout")
+    suspend fun buyoutAuction(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int
+    ): Response<AuctionActionResponse>
+
+    @POST("auctions/{id}/watch")
+    suspend fun toggleAuctionWatch(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int
+    ): Response<AuctionWatchResponse>
+
+    @PATCH("auctions/{id}/shipping-address")
+    suspend fun updateAuctionShippingAddress(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int,
+        @Body request: AuctionAddressRequest
+    ): Response<AuctionDetailResponse>
+
+    @POST("auctions/{id}/cancel")
+    suspend fun cancelAuction(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int
+    ): Response<SimpleActionResponse>
+
+    @GET("my-auctions")
+    suspend fun getMyAuctions(
+        @Header("Authorization") token: String
+    ): Response<AuctionListResponse>
+
+    @GET("my-bids")
+    suspend fun getMyAuctionBids(
+        @Header("Authorization") token: String
+    ): Response<AuctionListResponse>
+
+    @GET("my-watched-auctions")
+    suspend fun getMyWatchedAuctions(
+        @Header("Authorization") token: String
+    ): Response<AuctionListResponse>
+
+    @POST("auctions/{id}/relist")
+    suspend fun relistAuction(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int
+    ): Response<AuctionDetailResponse>
+
+    @Multipart
+    @POST("auctions/{id}/resubmit")
+    suspend fun resubmitAuction(
+        @Header("Authorization") token: String,
+        @Path("id") auctionId: Int,
+        @Part image: MultipartBody.Part?,
+        @Part additionalImages: List<MultipartBody.Part>,
+        @PartMap fields: Map<String, RequestBody>
+    ): Response<AuctionDetailResponse>
+
+    @Multipart
+    @POST("auctions")
+    suspend fun createAuction(
+        @Header("Authorization") token: String,
+        @Part image: MultipartBody.Part,
+        @Part additionalImages: List<MultipartBody.Part>,
+        @PartMap fields: Map<String, RequestBody>
+    ): Response<AuctionDetailResponse>
 }
 
 // Response Models sesuai dengan API Laravel
@@ -671,6 +781,9 @@ data class Address(
     val city: String? = null,
     val province: String? = null,
     @SerializedName("postal_code") val postalCode: String? = null,
+    @SerializedName("delivery_note") val deliveryNote: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerializedName("is_default") val isDefault: Boolean = false,
     @SerializedName("full_address") val fullAddress: String = ""
 )
@@ -684,6 +797,9 @@ data class AddressRequest(
     val city: String? = null,
     val province: String? = null,
     @SerializedName("postal_code") val postalCode: String? = null,
+    @SerializedName("delivery_note") val deliveryNote: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerializedName("is_default") val isDefault: Boolean = false
 )
 

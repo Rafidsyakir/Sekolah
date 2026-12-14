@@ -25,6 +25,8 @@ class Transaction extends Model
         'refund_failure_reason',
         'refunded_at',
         'status',
+        'order_type',
+        'auction_id',
         'payment_status',
         'xendit_invoice_id',
         'xendit_external_id',
@@ -50,6 +52,10 @@ class Transaction extends Model
         'midtrans_transaction_status',
     ];
 
+    protected $appends = [
+        'payment_deadline',
+    ];
+
     protected $casts = [
         'total_price' => 'float',
         'discount_amount' => 'integer',
@@ -65,6 +71,27 @@ class Transaction extends Model
         'coupon_redeemed_at' => 'datetime',
         'shipping_weight' => 'integer',
     ];
+
+    /**
+     * Batas bayar 24 jam untuk pesanan yang masih menunggu pembayaran.
+     * Null untuk pesanan yang sudah dibayar/selesai/dibatalkan.
+     */
+    public function getPaymentDeadlineAttribute(): ?string
+    {
+        if (!$this->ordered_at) {
+            return null;
+        }
+
+        if (in_array(strtolower((string) $this->status), ['cancelled', 'expired', 'finished'], true)) {
+            return null;
+        }
+
+        if (in_array(strtoupper((string) $this->payment_status), ['PAID', 'SETTLEMENT', 'CAPTURE'], true)) {
+            return null;
+        }
+
+        return $this->ordered_at->copy()->addHours(24)->toIso8601String();
+    }
 
     // Accessor untuk payment_url (alias untuk xendit_invoice_url)
     public function getPaymentUrlAttribute()
@@ -98,6 +125,11 @@ class Transaction extends Model
     public function details()
     {
         return $this->hasMany(TransactionDetail::class);
+    }
+
+    public function auction()
+    {
+        return $this->belongsTo(Auction::class);
     }
 
     // Alias for items
@@ -135,6 +167,16 @@ class Transaction extends Model
     public function scopeFinished($query)
     {
         return $query->where('status', 'finished');
+    }
+
+    /**
+     * Hanya transaksi yang benar-benar sudah dibayar. Dipakai untuk metrik
+     * pendapatan agar pesanan lama berstatus selesai tetapi belum dibayar
+     * tidak ikut dihitung.
+     */
+    public function scopePaid($query)
+    {
+        return $query->whereRaw("UPPER(payment_status) IN ('PAID', 'SETTLEMENT', 'CAPTURE')");
     }
 
     public function decrementStockForPayment(): void

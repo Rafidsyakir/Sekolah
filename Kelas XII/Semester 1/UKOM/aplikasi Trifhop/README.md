@@ -29,6 +29,23 @@ Buka `http://127.0.0.1:8000/` dan masuk sebagai admin.
 
 > Kredensial ini hanya untuk demo. Ganti sebelum proyek dipublikasikan.
 
+## 📱 Menjalankan aplikasi Android
+
+APK saat ini memakai **Mode.LAN** ke `http://192.168.20.26:8000/`. HP dan laptop harus
+terhubung ke **WiFi yang sama**, dan backend dijalankan dengan host `0.0.0.0`.
+
+1. Jalankan backend: `cd trifhop; php artisan serve --host=0.0.0.0 --port=8000`.
+2. Pastikan HP dan laptop satu WiFi, lalu buka `frontend apk` di Android Studio dan
+   **Run 'app'** pada HP.
+3. Jika IP laptop berubah, jalankan `powershell -ExecutionPolicy Bypass -File .\update-server-ip.ps1`
+   dari folder proyek, lalu `php artisan config:clear` dan build ulang APK. Script ini
+   menyamakan `APP_URL` dan `LAN_IP` secara otomatis.
+
+Jika memakai kabel USB dan tidak mau bergantung pada WiFi, ubah `MODE` di
+`ApiConfig.kt` menjadi `Mode.USB`, lalu jalankan `adb reverse tcp:8000 tcp:8000`
+(atau biarkan task Gradle `adbReverse` melakukannya saat build). Untuk Android Emulator,
+pakai `Mode.EMULATOR`.
+
 ## 📚 Dokumentasi penilaian
 
 Mulai dari **[DOKUMENTASI/README.md](DOKUMENTASI/README.md)**. Isinya:

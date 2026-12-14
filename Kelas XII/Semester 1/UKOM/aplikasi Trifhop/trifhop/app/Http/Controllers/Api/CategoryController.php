@@ -15,7 +15,10 @@ class CategoryController extends Controller
     {
         try {
             $categories = Category::withCount(['products as available_products_count' => function ($query) {
-                $query->where('status', 'available');
+                $query->where('status', 'available')
+                    ->where('review_status', 'approved')
+                    ->where('sale_type', 'fixed')
+                    ->whereColumn('stock', '>', 'reserved_stock');
             }])->get();
 
             return response()->json([
@@ -39,7 +42,11 @@ class CategoryController extends Controller
     {
         try {
             $category = Category::with(['products' => function ($query) {
-                $query->where('status', 'available')->latest();
+                $query->where('status', 'available')
+                    ->where('review_status', 'approved')
+                    ->where('sale_type', 'fixed')
+                    ->whereColumn('stock', '>', 'reserved_stock')
+                    ->latest();
             }])->find($id);
 
             if (!$category) {

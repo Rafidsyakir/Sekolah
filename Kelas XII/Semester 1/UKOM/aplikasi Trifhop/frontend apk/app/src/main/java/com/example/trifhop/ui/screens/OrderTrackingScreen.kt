@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Warning
@@ -20,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,9 +30,13 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.trifhop.data.local.UserPreferences
 import com.example.trifhop.data.model.Order
+import com.example.trifhop.data.model.paymentCountdownText
+import com.example.trifhop.data.model.paymentDeadlineMillis
+import com.example.trifhop.data.model.paymentRemainingAt
 import com.example.trifhop.data.network.ApiConfig
 import com.example.trifhop.data.repository.OrderRepository
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -52,6 +59,7 @@ fun OrderTrackingScreen(
     var showConfirmDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     val formatter = remember { NumberFormat.getNumberInstance(Locale("id", "ID")).apply { maximumFractionDigits = 0 } }
 
     suspend fun loadOrder() {
@@ -95,7 +103,7 @@ fun OrderTrackingScreen(
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = { Text("Detail Pesanan", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 18.sp) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
@@ -175,6 +183,12 @@ fun OrderTrackingScreen(
                         }
                     }
 
+                    if (current.status.lowercase() == "pending" &&
+                        current.paymentStatus?.uppercase() !in setOf("PAID", "SETTLEMENT", "CAPTURE")
+                    ) {
+                        item { PaymentDeadlineCard(current) }
+                    }
+
                     item {
                         TrackingCard(title = "Status Pengiriman", icon = Icons.Filled.LocalShipping) {
                             val steps = listOf(
@@ -241,9 +255,20 @@ fun OrderTrackingScreen(
                             if (!current.trackingNumber.isNullOrBlank()) {
                                 Spacer(Modifier.height(10.dp))
                                 Surface(shape = RoundedCornerShape(10.dp), color = IndigoPrimary.copy(alpha = 0.10f)) {
-                                    Column(Modifier.padding(10.dp)) {
-                                        Text("${current.courier ?: "Kurir"}${if (current.courierService.isNullOrBlank()) "" else " • " + current.courierService}", color = IndigoPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("Nomor resi: ${current.trackingNumber}", color = IndigoPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("${current.courier ?: "Kurir"}${if (current.courierService.isNullOrBlank()) "" else " • " + current.courierService}", color = IndigoPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Nomor resi: ${current.trackingNumber}", color = IndigoPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        IconButton(onClick = {
+                                            clipboard.setText(AnnotatedString(current.trackingNumber.orEmpty()))
+                                            scope.launch { snackbarHostState.showSnackbar("Nomor resi disalin") }
+                                        }) {
+                                            Icon(Icons.Filled.ContentCopy, contentDescription = "Salin nomor resi", tint = IndigoPrimary, modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 }
                             }
@@ -361,6 +386,36 @@ fun OrderTrackingScreen(
                     onClick = { showConfirmDialog = false }
                 ) { Text("Batal") }
             }
+        )
+    }
+}
+
+@Composable
+private fun PaymentDeadlineCard(order: Order) {
+    val deadline = order.paymentDeadlineMillis() ?: return
+    var now by remember(order.id, deadline) { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(deadline) {
+        while (System.currentTimeMillis() < deadline) {
+            delay(1_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    val remaining = order.paymentRemainingAt(now)
+    val expired = remaining <= 0
+    TrackingCard(title = "Batas Pembayaran", icon = Icons.Filled.Payments) {
+        Text(
+            text = if (expired) "Batas pembayaran terlewat" else "Selesaikan pembayaran dalam " + order.paymentCountdownText(now),
+            color = if (expired) ErrorRed else WarningOrange,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Pesanan otomatis dibatalkan dan stok dikembalikan jika belum dibayar 24 jam setelah dibuat.",
+            color = MutedSlate,
+            fontSize = 11.sp
         )
     }
 }

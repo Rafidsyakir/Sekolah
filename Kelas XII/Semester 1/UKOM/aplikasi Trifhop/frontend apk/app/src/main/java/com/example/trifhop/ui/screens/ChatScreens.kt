@@ -36,6 +36,7 @@ import com.example.trifhop.data.network.SendChatMessageRequest
 import com.example.trifhop.ui.components.TrifhopEmptyState
 import com.example.trifhop.ui.components.formatChatTimestamp
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ fun ChatListScreen(navController: NavController, userPreferences: UserPreference
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = { Text("Pesan", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 18.sp) },
                 navigationIcon = { IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Charcoal) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
@@ -291,7 +292,7 @@ fun ChatRoomScreen(navController: NavController, userPreferences: UserPreference
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
                     Column {
                         Text(room?.otherUser?.name ?: "Chat", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 16.sp)
@@ -510,7 +511,7 @@ fun ChatRoomScreen(navController: NavController, userPreferences: UserPreference
                         CircularProgressIndicator(
                             modifier = Modifier.size(15.dp),
                             strokeWidth = 2.dp,
-                            color = OnDark
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(Modifier.width(8.dp))
                     }

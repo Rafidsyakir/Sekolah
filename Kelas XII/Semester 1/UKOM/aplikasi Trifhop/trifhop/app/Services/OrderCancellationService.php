@@ -23,12 +23,18 @@ use RuntimeException;
  */
 class OrderCancellationService
 {
-    public function cancel(Transaction $order, string $actor = 'admin', array $allowedStatuses = ['pending', 'packed', 'sent']): array
+    public function cancel(Transaction $order, string $actor = 'admin', array $allowedStatuses = ['pending', 'packed', 'sent'], bool $requireUnpaid = false): array
     {
-        return DB::transaction(function () use ($order, $actor, $allowedStatuses) {
+        return DB::transaction(function () use ($order, $actor, $allowedStatuses, $requireUnpaid) {
             $locked = Transaction::with(['details.product', 'user'])->lockForUpdate()->findOrFail($order->id);
 
             if ($locked->status === 'cancelled') {
+                // Idempoten: bila data lama masih menyisakan lelang ended,
+                // lepaskan juga saat pembatalan diulang.
+                if ($locked->order_type === 'auction' && $locked->auction_id) {
+                    app(AuctionService::class)->releaseCancelledAuctionOrder($locked);
+                }
+
                 return [
                     'already_cancelled' => true,
                     'points_refunded' => 0,
@@ -44,6 +50,22 @@ class OrderCancellationService
 
             if (!in_array($locked->status, $allowedStatuses, true)) {
                 throw new RuntimeException('Status pesanan tidak dapat dibatalkan.');
+            }
+
+            $paid = $locked->paid_at !== null
+                || in_array(strtolower((string) $locked->payment_status), ['paid', 'settlement', 'capture', 'success', 'settled'], true);
+
+            // Scheduler hanya boleh membatalkan pesanan yang benar-benar belum
+            // dibayar. Bila webhook Midtrans sudah masuk, jangan disentuh.
+            if ($requireUnpaid && $paid) {
+                return [
+                    'already_cancelled' => false,
+                    'skipped' => true,
+                    'points_refunded' => 0,
+                    'coupon_released' => false,
+                    'paid' => true,
+                    'refund' => ['status' => 'not_paid', 'message' => null],
+                ];
             }
 
             // Stok: pesanan yang sudah dibayar sudah memotong stok, yang belum dibayar masih reservasi.
@@ -93,7 +115,12 @@ class OrderCancellationService
             // cancelled_at tidak ada di tabel transactions, jadi update langsung.
             $locked->update(['status' => 'cancelled']);
 
-            $paid = in_array(strtolower((string) $locked->payment_status), ['paid', 'settlement', 'capture', 'success', 'settled'], true);
+            // Pesanan lelang yang dibatalkan tidak boleh meninggalkan lelang
+            // berstatus ended dan terus tampil sebagai "Menunggu bayar".
+            if ($locked->order_type === 'auction' && $locked->auction_id) {
+                app(AuctionService::class)->releaseCancelledAuctionOrder($locked);
+            }
+
             $refund = app(PaymentRefundService::class)->refund($locked);
             $refundNote = match ($refund['status']) {
                 'succeeded' => ' Dana telah dikembalikan ke metode pembayaran asal.',
@@ -131,6 +158,7 @@ class OrderCancellationService
 
             return [
                 'already_cancelled' => false,
+                'skipped' => false,
                 'points_refunded' => $pointsRefunded,
                 'coupon_released' => $couponReleased,
                 'paid' => $paid,

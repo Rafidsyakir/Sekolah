@@ -10,7 +10,39 @@
         </a>
         <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Detail transaksi</p>
-            <h1 class="mt-1 break-words text-xl font-bold text-slate-900 sm:text-2xl">Pesanan #{{ $order->invoice_code }}</h1>
+            <h1 class="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">Pesanan</h1>
+            <p class="mt-0.5 break-all font-mono text-sm font-bold tracking-tight text-indigo-700 sm:text-base">#{{ $order->invoice_code }}</p>
+
+            @php
+                $isPaidBadge = in_array(strtoupper((string) $order->payment_status), ['PAID', 'SETTLEMENT', 'CAPTURE', 'SUCCESS', 'SETTLED'], true);
+                $isAuctionOrder = $order->order_type === 'auction';
+                $hasDecrementedStock = $order->details->contains(fn ($detail) => (bool) $detail->stock_decremented);
+                $hasReservedStock = $order->details->contains(fn ($detail) => (bool) $detail->stock_reserved);
+            @endphp
+
+            <div class="mt-2 flex flex-wrap gap-1.5">
+                <span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                    {{ $isAuctionOrder ? 'Pesanan Lelang' : 'Pesanan Reguler' }}
+                </span>
+                @if($order->coupon_code)
+                    <span class="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700">Kupon {{ $order->coupon_code }}</span>
+                @endif
+                @if((int) $order->points_used > 0)
+                    <span class="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">{{ (int) $order->points_used }} poin dipakai</span>
+                @endif
+                @if($hasDecrementedStock)
+                    <span class="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">Stok sudah dipotong</span>
+                @elseif($hasReservedStock)
+                    <span class="rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700">Stok direservasi</span>
+                @else
+                    <span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">Stok sudah dilepas</span>
+                @endif
+                @if(!$isPaidBadge && $order->payment_deadline)
+                    <span class="rounded-full bg-orange-50 px-2 py-1 text-[10px] font-bold text-orange-700">
+                        Bayar sebelum {{ CarbonCarbon::parse($order->payment_deadline)->translatedFormat('d M Y, H:i') }}
+                    </span>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -22,7 +54,10 @@
                 <option value="pending" @selected($order->status === 'pending')>Menunggu</option>
                 <option value="packed" @selected($order->status === 'packed')>Dikemas</option>
                 <option value="sent" @selected($order->status === 'sent')>Dikirim</option>
-                <option value="finished" @selected($order->status === 'finished')>Selesai</option>
+                @php
+                    $isPaidOrder = in_array(strtoupper((string) $order->payment_status), ['PAID', 'SETTLEMENT', 'CAPTURE'], true);
+                @endphp
+                <option value="finished" @selected($order->status === 'finished') @disabled(!$isPaidOrder)>Selesai{{ $isPaidOrder ? '' : ' (harus lunas)' }}</option>
             </select>
             <button type="submit" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 sm:h-10">
                 <span class="material-symbols-outlined text-lg">sync</span> Perbarui Status

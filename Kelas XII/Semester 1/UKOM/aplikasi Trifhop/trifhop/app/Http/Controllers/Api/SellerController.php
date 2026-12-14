@@ -189,6 +189,10 @@ class SellerController extends Controller
             return response()->json(['success' => false, 'message' => 'Pesanan sudah selesai'], 422);
         }
 
+        if (!$this->isPaid($transaction)) {
+            return response()->json(['success' => false, 'message' => 'Pesanan belum dibayar dan belum bisa dikemas.'], 422);
+        }
+
         $transaction->update(['status' => 'packed', 'packed_at' => now()]);
 
         Notifier::send(
@@ -226,6 +230,10 @@ class SellerController extends Controller
 
         if (in_array($transaction->status, ['finished', 'completed', 'cancelled'], true)) {
             return response()->json(['success' => false, 'message' => 'Pesanan sudah selesai'], 422);
+        }
+
+        if (!$this->isPaid($transaction)) {
+            return response()->json(['success' => false, 'message' => 'Pesanan belum dibayar dan belum bisa dikirim.'], 422);
         }
 
         $transaction->update([
@@ -291,6 +299,11 @@ class SellerController extends Controller
                 'available_balance' => (float) $user->wallet_balance,
             ],
         ]);
+    }
+
+    private function isPaid(Transaction $transaction): bool
+    {
+        return in_array(strtolower((string) $transaction->payment_status), ['paid', 'settlement', 'capture', 'success', 'settled'], true);
     }
 
     private function sellerOwnsOrder(Transaction $transaction, int $sellerId): bool

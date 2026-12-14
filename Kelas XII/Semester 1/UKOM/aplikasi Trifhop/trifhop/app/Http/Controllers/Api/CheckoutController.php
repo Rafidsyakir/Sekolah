@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
-use App\Models\Coupon;
+use App\Services\AuctionService;
+use App\Services\OrderCancellationService;
+use App\Services\OrderExpiryService;
 use App\Services\PaymentRefundService;
 use App\Support\Notifier;
+use App\Support\PublicUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -67,6 +70,21 @@ class CheckoutController extends Controller
                 ], 422);
             }
 
+            $paidStatuses = ['PAID', 'SETTLEMENT', 'CAPTURE', 'SUCCESS'];
+            if ($order->status !== 'pending' || in_array(strtoupper((string) $order->payment_status), $paidStatuses, true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pesanan ini tidak dapat dibayar lagi.',
+                ], 422);
+            }
+
+            if ($order->ordered_at && $order->ordered_at->lte(now()->subHours(OrderExpiryService::PAYMENT_WINDOW_HOURS))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Batas waktu pembayaran 24 jam sudah lewat. Silakan buat pesanan baru.',
+                ], 422);
+            }
+
             $totalPrice = (int) $order->total_price;
             if ($totalPrice <= 0) {
                 return response()->json([
@@ -118,7 +136,9 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            Config::$overrideNotifUrl = config('services.midtrans.notification_url') ?: null;
+            // Callback dipilih otomatis: env manual -> URL tunnel aktif -> APP_URL.
+            // Jadi saat ngrok dipakai, Midtrans mengarah ke domain ngrok, bukan localhost.
+            Config::$overrideNotifUrl = $this->notificationUrl();
 
             // === Prepare transaction data for Midtrans ===
             $orderId = 'TRIFHOP-ORDER-' . $order->id . '-' . time();
@@ -308,18 +328,31 @@ class CheckoutController extends Controller
             'refund' => 'REFUND',
             default => 'UNKNOWN',
         };
-        $wasCancelled = $order->status === 'cancelled';
+        $wasCancelled = false;
 
-        DB::transaction(function () use ($order, $orderId, $transactionStatus, $paymentStatus, $wasCancelled): void {
-            $order->update([
-                'payment_status' => $paymentStatus,
-                'midtrans_transaction_status' => $transactionStatus,
-            ]);
+        DB::transaction(function () use (&$order, &$wasCancelled, $orderId, $transactionStatus, $paymentStatus): void {
+            // Kunci baris: notifikasi Midtrans bisa datang berurutan/paralel.
+            $order = Transaction::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $wasCancelled = $order->status === 'cancelled';
+
+            // Notifikasi pending/gagal yang datang setelah pembatalan tidak
+            // boleh menimpa status EXPIRED/CANCELLED yang sudah final.
+            $paymentUpdate = ['midtrans_transaction_status' => $transactionStatus];
+            $alreadyRefunded = strtoupper((string) $order->payment_status) === 'REFUNDED'
+                || $order->refund_status === 'succeeded';
+            if (!($wasCancelled && ($paymentStatus !== 'PAID' || $alreadyRefunded))) {
+                $paymentUpdate['payment_status'] = $paymentStatus;
+            }
+            $order->update($paymentUpdate);
 
             // Pesanan yang sudah dibatalkan stoknya sudah dikembalikan.
             // Jangan kurangi stok lagi jika pembayaran telat masuk.
             if (!($wasCancelled && $paymentStatus === 'PAID')) {
                 $this->syncStockForPaymentStatus($order, $paymentStatus);
+            }
+
+            if ($paymentStatus === 'PAID') {
+                app(AuctionService::class)->markSoldForPaidOrder($order->fresh());
             }
 
             Log::info('✅ Midtrans notification processed', [
@@ -331,8 +364,10 @@ class CheckoutController extends Controller
             ]);
         });
 
+        $order->refresh();
+
         // Dana yang masuk setelah pesanan dibatalkan harus dikembalikan otomatis.
-        if ($wasCancelled && $paymentStatus === 'PAID') {
+        if ($wasCancelled && $paymentStatus === 'PAID' && !in_array($order->refund_status, ['succeeded', 'manual', 'processing'], true)) {
             $refund = app(PaymentRefundService::class)->refund($order->fresh());
 
             Notifier::send(
@@ -385,13 +420,47 @@ class CheckoutController extends Controller
             $midtransStatus = (string) data_get($status, 'transaction_status', 'unknown');
             $paymentStatus = $this->mapMidtransStatus($midtransStatus);
 
-            DB::transaction(function () use ($order, $paymentStatus, $midtransStatus): void {
-                $order->update([
-                    'payment_status' => $paymentStatus,
-                    'midtrans_transaction_status' => $midtransStatus,
-                ]);
-                $this->syncStockForPaymentStatus($order, $paymentStatus);
+            $wasCancelled = false;
+            DB::transaction(function () use (&$order, &$wasCancelled, $paymentStatus, $midtransStatus): void {
+                $order = Transaction::whereKey($order->id)->lockForUpdate()->firstOrFail();
+                $wasCancelled = $order->status === 'cancelled';
+
+                $paymentUpdate = ['midtrans_transaction_status' => $midtransStatus];
+                $alreadyRefunded = strtoupper((string) $order->payment_status) === 'REFUNDED'
+                    || $order->refund_status === 'succeeded';
+                if (!($wasCancelled && ($paymentStatus !== 'PAID' || $alreadyRefunded))) {
+                    $paymentUpdate['payment_status'] = $paymentStatus;
+                }
+                $order->update($paymentUpdate);
+
+                if (!($wasCancelled && $paymentStatus === 'PAID')) {
+                    $this->syncStockForPaymentStatus($order, $paymentStatus);
+                }
+
+                if ($paymentStatus === 'PAID') {
+                    app(AuctionService::class)->markSoldForPaidOrder($order->fresh());
+                }
             });
+
+            $order->refresh();
+
+            if ($wasCancelled && $paymentStatus === 'PAID' && !in_array($order->refund_status, ['succeeded', 'manual', 'processing'], true)) {
+                $refund = app(PaymentRefundService::class)->refund($order);
+                Notifier::send(
+                    (int) $order->user_id,
+                    'order_refunded',
+                    $refund['status'] === 'succeeded'
+                        ? 'Dana Pesanan Dikembalikan'
+                        : 'Refund Pesanan Sedang Diproses',
+                    $refund['status'] === 'succeeded'
+                        ? 'Pembayaran untuk pesanan #' . $order->invoice_code . ' masuk setelah pesanan dibatalkan. Dana sudah direfund ke metode pembayaran asal.'
+                        : 'Pembayaran untuk pesanan #' . $order->invoice_code . ' masuk setelah pesanan dibatalkan. Admin akan memproses pengembalian dana.',
+                    ['order_id' => $order->id, 'refund_status' => $refund['status']]
+                );
+                $order->refresh();
+            }
+
+            $paymentStatus = (string) $order->payment_status;
             $order->load(['details.product', 'user']);
             
             return response()->json([
@@ -410,11 +479,13 @@ class CheckoutController extends Controller
             // A Snap transaction may not exist in Core API until the payment page
             // has been opened. Treat that state as pending, not as a server error.
             if ((int) $e->getCode() === 404 || str_contains(strtolower($e->getMessage()), "transaction doesn't exist")) {
-                $order->update([
-                    'payment_status' => 'PENDING',
-                    'midtrans_transaction_status' => 'pending',
-                ]);
-                $order->load(['details.product', 'user']);
+                if ($order->status !== 'cancelled') {
+                    $order->update([
+                        'payment_status' => 'PENDING',
+                        'midtrans_transaction_status' => 'pending',
+                    ]);
+                }
+                $order->refresh()->load(['details.product', 'user']);
 
                 return response()->json([
                     'success' => true,
@@ -423,9 +494,9 @@ class CheckoutController extends Controller
                         'order' => $order,
                         'order_id' => $order->id,
                         'transaction_status' => 'pending',
-                        'payment_status' => 'PENDING',
+                        'payment_status' => (string) $order->payment_status,
                         'gross_amount' => (float) $order->total_price,
-                        'invoice_status' => 'PENDING',
+                        'invoice_status' => (string) $order->payment_status,
                         'invoice_url' => $order->midtrans_redirect_url,
                     ],
                 ]);
@@ -475,7 +546,23 @@ class CheckoutController extends Controller
         }
 
         if (in_array($paymentStatus, ['FAILED', 'CANCELLED', 'EXPIRED'], true)) {
-            $order->releaseStockReservation();
+            // Jangan pernah membatalkan pesanan yang sudah pernah lunas
+            // (notifikasi gagal yang datang terlambat).
+            if ($order->paid_at !== null) {
+                return;
+            }
+
+            if ($order->status === 'pending') {
+                // Pembatalan penuh: stok, poin, kupon, offer, dan lelang.
+                app(OrderCancellationService::class)->cancel(
+                    $order,
+                    'sistem',
+                    ['pending'],
+                    true
+                );
+            } else {
+                $order->releaseStockReservation();
+            }
         }
     }
 
@@ -485,11 +572,26 @@ class CheckoutController extends Controller
             return;
         }
 
-        $coupon = Coupon::where('code', $order->coupon_code)->lockForUpdate()->first();
-        if ($coupon) {
-            $coupon->increment('used_count');
+        // used_count sudah dinaikkan saat order dibuat (kuota dipesan), dan
+        // CouponUsage juga sudah dibuat. Di sini cukup tandai redeemed agar
+        // webhook PAID yang berulang tidak menaikkan kuota dua kali.
+        $order->update(['coupon_redeemed_at' => now()]);
+    }
+
+    /**
+     * URL notifikasi Midtrans yang dipakai sekarang.
+     *
+     * Prioritas: MIDTRANS_NOTIFICATION_URL (manual) -> TUNNEL_URL aktif
+     * -> APP_URL. Semua menghasilkan endpoint /api/midtrans/notification.
+     */
+    protected function notificationUrl(): ?string
+    {
+        $manual = trim((string) config('services.midtrans.notification_url', ''));
+
+        if ($manual !== '' && filter_var($manual, FILTER_VALIDATE_URL)) {
+            return $manual;
         }
 
-        $order->update(['coupon_redeemed_at' => now()]);
+        return PublicUrl::absolute('/api/midtrans/notification');
     }
 }

@@ -35,13 +35,18 @@
                     <span class="material-symbols-outlined text-5xl">image</span>
                 </div>
             @endif
-            <div class="mt-4 text-center">
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
                 @if($product->status === 'available')
                     <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">Tersedia</span>
                 @elseif(in_array($product->status, ['sold', 'sold_out'], true))
                     <span class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">Habis</span>
                 @else
                     <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{{ \App\Support\StatusLabel::label($product->status) }}</span>
+                @endif
+                @if($product->sale_type === 'auction')
+                    <span class="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700">Produk Lelang</span>
+                @else
+                    <span class="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">Produk Jual</span>
                 @endif
             </div>
         </section>
@@ -52,8 +57,9 @@
                 <div class="mt-5 space-y-5">
                     <div><p class="text-xs font-bold uppercase tracking-wider text-slate-500">Nama Produk</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $product->name }}</p></div>
                     <div><p class="text-xs font-bold uppercase tracking-wider text-slate-500">Deskripsi</p><p class="mt-1 text-sm leading-relaxed text-slate-700">{{ $product->description }}</p></div>
-                    <div class="grid gap-5 sm:grid-cols-2">
+                    <div class="grid gap-5 sm:grid-cols-3">
                         <div><p class="text-xs font-bold uppercase tracking-wider text-slate-500">Kategori</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $product->category->name ?? 'Tanpa kategori' }}</p></div>
+                        <div><p class="text-xs font-bold uppercase tracking-wider text-slate-500">Jenis</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $product->sale_type === 'auction' ? 'Lelang' : 'Jual langsung' }}</p></div>
                         <div><p class="text-xs font-bold uppercase tracking-wider text-slate-500">Harga</p><p class="mt-1 text-xl font-bold text-indigo-700">Rp {{ number_format($product->price, 0, ',', '.') }}</p></div>
                     </div>
                 </div>
@@ -64,8 +70,9 @@
                 <dl class="mt-5 grid grid-cols-2 gap-5 md:grid-cols-3">
                     <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Stok</dt><dd class="mt-1 text-lg font-bold text-slate-900">{{ $product->stock }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Kondisi</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $product->condition ?? '-' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Ukuran</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $product->size ?? '-' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Merek</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $product->brand ?? '-' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Ukuran / Dimensi</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $product->size ?? '-' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Merek / Model</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $product->brand ?? '-' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Warna</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $product->color ?? '-' }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Dibuat</dt><dd class="mt-1 text-sm text-slate-700">{{ $product->created_at?->translatedFormat('d M Y') ?? '-' }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-wider text-slate-500">Diperbarui</dt><dd class="mt-1 text-sm text-slate-700">{{ $product->updated_at?->translatedFormat('d M Y') ?? '-' }}</dd></div>
                 </dl>

@@ -19,6 +19,15 @@ object RetrofitClient {
     }
     
     private val okHttpClient = OkHttpClient.Builder()
+        // Pastikan Laravel selalu membalas JSON (401/422) alih-alih redirect HTML
+        // ketika token kedaluwarsa atau sesi tidak valid.
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("Accept", "application/json")
+                    .build()
+            )
+        }
         .addInterceptor(loggingInterceptor)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)

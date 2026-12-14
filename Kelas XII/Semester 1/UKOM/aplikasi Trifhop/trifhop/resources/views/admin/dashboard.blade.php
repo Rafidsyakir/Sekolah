@@ -1,170 +1,208 @@
 @extends('layouts.admin')
 
-@section('title', 'Ringkasan dasbor')
+@section('title', 'Ringkasan Dasbor')
 
 @section('content')
 @php
     $statusTone = [
-        'pending' => 'bg-amber-50 text-amber-700 ring-amber-600/10',
-        'packed' => 'bg-sky-50 text-sky-700 ring-sky-600/10',
-        'sent' => 'bg-indigo-50 text-indigo-700 ring-indigo-600/10',
-        'finished' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10',
-        'cancelled' => 'bg-rose-50 text-rose-700 ring-rose-600/10',
+        'pending' => 'is-amber',
+        'packed' => 'is-lav',
+        'sent' => 'is-cyan',
+        'finished' => 'is-mint',
+        'cancelled' => 'is-rose',
+    ];
+    $statCards = [
+        ['label' => 'Total Pendapatan', 'value' => 'Rp ' . number_format($totalRevenue, 0, ',', '.'), 'note' => 'Selesai & lunas', 'icon' => 'account_balance_wallet', 'tone' => '', 'href' => route('admin.reports.index')],
+        ['label' => 'Total Pesanan', 'value' => number_format($totalOrders, 0, ',', '.'), 'note' => number_format($pendingOrders, 0, ',', '.') . ' menunggu', 'icon' => 'receipt_long', 'tone' => 'is-amber', 'href' => route('admin.orders.index')],
+        ['label' => 'Produk Terjual', 'value' => number_format($soldProducts, 0, ',', '.'), 'note' => 'Unit dari pesanan selesai', 'icon' => 'shopping_cart_checkout', 'tone' => '', 'href' => route('admin.products.index')],
+        ['label' => 'Stok Tersedia', 'value' => number_format($availableStock, 0, ',', '.'), 'note' => 'Unit siap checkout', 'icon' => 'inventory_2', 'tone' => 'is-lav', 'href' => route('admin.products.index')],
+        ['label' => 'Pelanggan', 'value' => number_format($totalCustomers, 0, ',', '.'), 'note' => 'Akun pembeli terdaftar', 'icon' => 'group', 'tone' => '', 'href' => route('admin.customers.index')],
+        ['label' => 'Poin Beredar', 'value' => number_format($pointsOutstanding, 0, ',', '.'), 'note' => '1 poin = Rp 500', 'icon' => 'stars', 'tone' => 'is-lav', 'href' => route('admin.points.index')],
     ];
 @endphp
 
-<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+<div class="dash-title-row">
     <div>
-        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Ringkasan dasbor</h1>
-        <p class="mt-2 text-sm text-slate-500">Selamat datang kembali. Berikut ringkasan toko hari ini.</p>
+        <span class="dash-kicker"><span class="material-symbols-outlined">monitoring</span> Pusat kendali Trifhop</span>
+        <h1>Ringkasan Dasbor</h1>
+        <p class="mt-1 text-sm">Selamat datang kembali, {{ Auth::user()->name ?? 'Administrator' }}. Berikut kondisi toko hari ini.</p>
     </div>
-    <button type="button" onclick="location.reload()" class="inline-flex h-11 items-center justify-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
-        <span class="material-symbols-outlined text-lg" aria-hidden="true">refresh</span> Segarkan
-    </button>
+    <div class="dash-actions">
+        <button type="button" onclick="location.reload()" class="btn-top-ghost"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">refresh</span> Segarkan</button>
+        <a href="{{ route('admin.reports.index') }}" class="btn-top"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">bar_chart</span> Lihat Laporan</a>
+    </div>
 </div>
 
-<div class="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-    <a href="{{ route('admin.product-moderation.index') }}" class="quick-link group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-amber-200 hover:bg-amber-50/30 sm:gap-3 sm:p-4">
-        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 sm:h-10 sm:w-10"><span class="material-symbols-outlined text-lg sm:text-xl" aria-hidden="true">rate_review</span></span>
-            <div class="min-w-0"><p class="text-[11px] font-semibold leading-tight text-slate-500 sm:text-xs">Menunggu moderasi</p><p class="truncate text-sm font-bold text-slate-900 sm:text-lg">{{ number_format($pendingModeration) }} produk</p></div>
-        </div>
-        <span class="material-symbols-outlined hidden text-slate-400 transition group-hover:translate-x-0.5 sm:inline" aria-hidden="true">chevron_right</span>
-    </a>
-    <a href="{{ route('admin.orders.index', ['status' => 'pending']) }}" class="quick-link group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-rose-200 hover:bg-rose-50/30 sm:gap-3 sm:p-4">
-        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700 sm:h-10 sm:w-10"><span class="material-symbols-outlined text-lg sm:text-xl" aria-hidden="true">pending_actions</span></span>
-            <div class="min-w-0"><p class="text-[11px] font-semibold leading-tight text-slate-500 sm:text-xs">Pesanan menunggu</p><p class="truncate text-sm font-bold text-slate-900 sm:text-lg">{{ number_format($pendingOrders) }} pesanan</p></div>
-        </div>
-        <span class="material-symbols-outlined hidden text-slate-400 transition group-hover:translate-x-0.5 sm:inline" aria-hidden="true">chevron_right</span>
-    </a>
-    <a href="{{ route('admin.customers.index') }}" class="quick-link group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50/30 sm:gap-3 sm:p-4">
-        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 sm:h-10 sm:w-10"><span class="material-symbols-outlined text-lg sm:text-xl" aria-hidden="true">group</span></span>
-            <div class="min-w-0"><p class="text-[11px] font-semibold leading-tight text-slate-500 sm:text-xs">Pelanggan</p><p class="truncate text-sm font-bold text-slate-900 sm:text-lg">{{ number_format($totalCustomers) }} orang</p></div>
-        </div>
-        <span class="material-symbols-outlined hidden text-slate-400 transition group-hover:translate-x-0.5 sm:inline" aria-hidden="true">chevron_right</span>
-    </a>
-    <a href="{{ route('admin.reports.index') }}" class="quick-link group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-violet-200 hover:bg-violet-50/30 sm:gap-3 sm:p-4">
-        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700 sm:h-10 sm:w-10"><span class="material-symbols-outlined text-lg sm:text-xl" aria-hidden="true">stars</span></span>
-            <div class="min-w-0"><p class="text-[11px] font-semibold leading-tight text-slate-500 sm:text-xs">Poin beredar</p><p class="truncate text-sm font-bold text-slate-900 sm:text-lg">{{ number_format((int) $pointsOutstanding) }} poin</p></div>
-        </div>
-        <span class="material-symbols-outlined hidden text-slate-400 transition group-hover:translate-x-0.5 sm:inline" aria-hidden="true">chevron_right</span>
-    </a>
-</div>
-
-<div class="mb-8 grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
-    @foreach([
-        ['label' => 'Total pendapatan', 'value' => 'Rp ' . number_format($totalRevenue, 0, ',', '.'), 'icon' => 'account_balance_wallet', 'tone' => 'indigo'],
-        ['label' => 'Total pesanan', 'value' => number_format($totalOrders), 'icon' => 'receipt_long', 'tone' => 'sky'],
-        ['label' => 'Produk terjual', 'value' => number_format($soldProducts), 'icon' => 'shopping_cart_checkout', 'tone' => 'emerald'],
-        ['label' => 'Stok tersedia', 'value' => number_format($availableStock), 'icon' => 'inventory', 'tone' => 'amber'],
-    ] as $metric)
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:p-5">
-            <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-{{ $metric['tone'] }}-50 text-{{ $metric['tone'] }}-700">
-                <span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $metric['icon'] }}</span>
-            </span>
-            <h2 class="mt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500 lg:mt-5 lg:text-xs">{{ $metric['label'] }}</h2>
-            <p class="mt-1 break-words text-base font-bold text-slate-900 lg:text-2xl">{{ $metric['value'] }}</p>
-        </div>
+<div class="dash-stat-grid" aria-label="Ringkasan metrik toko">
+    @foreach($statCards as $card)
+        <a href="{{ $card['href'] }}" class="dash-stat">
+            <div class="dash-stat-top">
+                <span class="dash-stat-label">{{ $card['label'] }}</span>
+                <span class="dash-stat-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ $card['icon'] }}</span></span>
+            </div>
+            <div class="dash-stat-value">{{ $card['value'] }}</div>
+            <div class="dash-stat-note {{ $card['tone'] }}"><span class="dot"></span>{{ $card['note'] }}</div>
+        </a>
     @endforeach
 </div>
 
-<div class="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]">
-    <section class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-            <div><h2 class="text-base font-bold text-slate-900">Analitik penjualan</h2><p class="mt-1 text-xs text-slate-500">Pertumbuhan pendapatan dan performa bulanan</p></div>
-            <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">6 bulan terakhir</span>
+<div class="dash-quick-grid">
+    <a href="{{ route('admin.product-moderation.index') }}" class="dash-quick">
+        <span class="dash-quick-icon is-amber"><span class="material-symbols-outlined" aria-hidden="true">rate_review</span></span>
+        <span class="dash-quick-copy"><span class="dash-quick-label">Menunggu moderasi</span><span class="dash-quick-value">{{ number_format($pendingModeration, 0, ',', '.') }} <small>produk</small></span></span>
+        <span class="material-symbols-outlined dash-quick-arrow" aria-hidden="true">chevron_right</span>
+    </a>
+    <a href="{{ route('admin.orders.index', ['status' => 'pending']) }}" class="dash-quick">
+        <span class="dash-quick-icon is-rose"><span class="material-symbols-outlined" aria-hidden="true">pending_actions</span></span>
+        <span class="dash-quick-copy"><span class="dash-quick-label">Pesanan menunggu</span><span class="dash-quick-value">{{ number_format($pendingOrders, 0, ',', '.') }} <small>pesanan</small></span></span>
+        <span class="material-symbols-outlined dash-quick-arrow" aria-hidden="true">chevron_right</span>
+    </a>
+    <a href="{{ route('admin.auctions.index', ['status' => 'active']) }}" class="dash-quick">
+        <span class="dash-quick-icon is-mint"><span class="material-symbols-outlined" aria-hidden="true">gavel</span></span>
+        <span class="dash-quick-copy"><span class="dash-quick-label">Lelang sedang live</span><span class="dash-quick-value">{{ number_format($activeAuctions, 0, ',', '.') }} <small>sesi aktif</small></span></span>
+        <span class="material-symbols-outlined dash-quick-arrow" aria-hidden="true">chevron_right</span>
+    </a>
+</div>
+
+<div class="dash-main-grid">
+    <section class="dash-panel">
+        <div class="dash-panel-head">
+            <div>
+                <h2 class="dash-panel-title">Kinerja Penjualan</h2>
+                <p class="dash-panel-sub">Pendapatan dari pesanan selesai dan lunas.</p>
+            </div>
+            <span class="dash-chip"><span class="dot"></span> 6 bulan terakhir</span>
         </div>
         @if($salesByMonth->isEmpty())
-            <div class="flex h-64 flex-col items-center justify-center px-6 text-center sm:h-72">
-                <span class="material-symbols-outlined text-4xl text-slate-300" aria-hidden="true">monitoring</span>
-                <p class="mt-3 text-sm font-bold text-slate-700">Belum ada data penjualan</p>
-                <p class="mt-1 max-w-xs text-xs text-slate-500">Grafik akan muncul setelah ada transaksi pada enam bulan terakhir.</p>
+            <div class="dash-empty">
+                <div>
+                    <span class="material-symbols-outlined" aria-hidden="true">monitoring</span>
+                    <p>Grafik muncul setelah ada transaksi selesai.</p>
+                </div>
             </div>
         @else
-            <div class="h-64 min-w-0 p-4 sm:h-72 sm:p-5">
-                <canvas id="salesChart" role="img" aria-label="Grafik pendapatan penjualan enam bulan terakhir"></canvas>
-            </div>
+            <div class="chart-box"><canvas id="salesChart" role="img" aria-label="Grafik pendapatan enam bulan terakhir"></canvas></div>
         @endif
     </section>
 
-    <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="mb-5 flex items-center justify-between gap-3">
-            <div><h2 class="text-base font-bold text-slate-900">Produk terlaris</h2><p class="mt-1 text-xs text-slate-500">Berdasarkan pesanan selesai</p></div>
-            <a href="{{ route('admin.products.index') }}" class="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Lihat katalog</a>
+    <section class="dash-panel">
+        <div class="dash-panel-head">
+            <div>
+                <h2 class="dash-panel-title">Produk Terlaris</h2>
+                <p class="dash-panel-sub">Berdasarkan pesanan selesai.</p>
+            </div>
+            <a href="{{ route('admin.products.index') }}" class="dash-chip">Katalog</a>
         </div>
-        <div class="space-y-1">
+        <div class="dash-top-list">
             @forelse($topProducts->take(5) as $product)
-                <a href="{{ route('admin.products.edit', $product->id) }}" class="flex items-center gap-3 rounded-lg px-1 py-2 transition hover:bg-slate-50">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-sm font-extrabold text-indigo-700">{{ $loop->iteration }}</span>
-                    <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-bold text-slate-900" title="{{ $product->name }}">{{ $product->name }}</p>
-                        <p class="mt-0.5 truncate text-xs text-slate-500">{{ $product->category->name ?? 'Tanpa kategori' }} · {{ $product->sales_count }} terjual</p>
-                    </div>
-                    <span class="shrink-0 text-xs font-bold text-slate-700">{{ $product->formatted_price }}</span>
+                <a href="{{ route('admin.products.edit', $product->id) }}" class="dash-top-item">
+                    <span class="dash-top-rank">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                    <span class="dash-top-thumb">
+                        @if($product->image_url)
+                            <img src="{{ filter_var($product->image_url, FILTER_VALIDATE_URL) ? $product->image_url : asset($product->image_url) }}" alt="{{ $product->name }}" loading="lazy">
+                        @else
+                            <span class="material-symbols-outlined grid h-full place-items-center text-[17px] text-[#5d7590]">image</span>
+                        @endif
+                    </span>
+                    <span class="dash-top-copy">
+                        <span class="dash-top-name" title="{{ $product->name }}">{{ $product->name }}</span>
+                        <span class="dash-top-meta">{{ $product->sales_count }} terjual · {{ $product->category->name ?? 'Tanpa kategori' }}</span>
+                    </span>
+                    <span class="dash-top-price">{{ $product->formatted_price }}</span>
                 </a>
             @empty
-                <div class="py-10 text-center">
-                    <span class="material-symbols-outlined text-4xl text-slate-300" aria-hidden="true">leaderboard</span>
-                    <p class="mt-3 text-sm font-bold text-slate-700">Belum ada produk terlaris</p>
-                    <p class="mt-1 text-xs text-slate-500">Data muncul setelah pesanan berstatus selesai.</p>
-                </div>
+                <div class="dash-empty"><div><span class="material-symbols-outlined">leaderboard</span><p>Belum ada produk terlaris.</p></div></div>
             @endforelse
         </div>
     </section>
 </div>
 
-<section class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-        <div><h2 class="text-base font-bold text-slate-900">Transaksi terbaru</h2><p class="mt-1 text-xs text-slate-500">Sepuluh pesanan terakhir</p></div>
-        <a href="{{ route('admin.orders.index') }}" class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Lihat semua</a>
+@if($liveAuctions->isNotEmpty())
+<section class="dash-panel mb-4">
+    <div class="dash-panel-head">
+        <div>
+            <h2 class="dash-panel-title">Lelang Sedang Berlangsung</h2>
+            <p class="dash-panel-sub">Sesi aktif dan waktu berakhir terdekat.</p>
+        </div>
+        <a href="{{ route('admin.auctions.index', ['status' => 'active']) }}" class="dash-chip">Semua lelang <span class="material-symbols-outlined text-[13px]">arrow_forward</span></a>
     </div>
-    <div class="divide-y divide-slate-100 xl:hidden">
+    <div class="dash-live-strip">
+        @foreach($liveAuctions as $auction)
+            <a href="{{ route('admin.auctions.show', $auction) }}" class="dash-live-card">
+                <span class="dash-live-thumb">
+                    @if($auction->product?->image_url)
+                        <img src="{{ filter_var($auction->product->image_url, FILTER_VALIDATE_URL) ? $auction->product->image_url : asset($auction->product->image_url) }}" alt="{{ $auction->product->name }}" loading="lazy">
+                    @else
+                        <span class="material-symbols-outlined grid h-full place-items-center text-[17px] text-[#5d7590]">gavel</span>
+                    @endif
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="dash-live-name">{{ $auction->product->name ?? 'Lelang #' . $auction->id }}</span>
+                    <span class="dash-live-meta">Rp {{ number_format($auction->current_price, 0, ',', '.') }} · {{ $auction->bids_count }} bid</span>
+                    <span class="dash-live-time">Berakhir {{ $auction->ends_at?->diffForHumans() }}</span>
+                </span>
+                <span class="dash-status is-mint">Live</span>
+            </a>
+        @endforeach
+    </div>
+</section>
+@endif
+
+<section class="dash-panel">
+    <div class="dash-panel-head" style="padding-bottom:14px">
+        <div>
+            <h2 class="dash-panel-title">10 Transaksi Terbaru</h2>
+            <p class="dash-panel-sub">Pantauan pesanan dan status pembayaran terakhir.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="dash-chip"><span class="dot"></span> Data langsung</span>
+            <a href="{{ route('admin.orders.index') }}" class="dash-chip">Semua pesanan <span class="material-symbols-outlined text-[13px]">arrow_forward</span></a>
+        </div>
+    </div>
+
+    <div class="dash-mobile-orders">
         @forelse($recentTransactions as $transaction)
-            @php($badge = $statusTone[$transaction->status] ?? 'bg-slate-100 text-slate-700 ring-slate-600/10')
-            <a href="{{ route('admin.orders.show', $transaction->id) }}" class="flex items-start justify-between gap-3 p-4 transition hover:bg-slate-50">
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-bold text-slate-900">#{{ $transaction->invoice_code }}</p>
-                    <p class="mt-1 text-xs text-slate-500">{{ $transaction->ordered_at->translatedFormat('d M Y') }} · {{ $transaction->user->name ?? 'Tidak diketahui' }}</p>
-                    <span class="mt-2 inline-block rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ring-inset {{ $badge }}">{{ \App\Support\StatusLabel::label($transaction->status) }}</span>
-                </div>
-                <div class="shrink-0 text-right">
-                    <p class="text-sm font-bold text-slate-900">Rp {{ number_format($transaction->total_price, 0, ',', '.') }}</p>
-                    <span class="mt-2 inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-2 text-xs font-semibold text-indigo-700">Rincian</span>
-                </div>
+            <a href="{{ route('admin.orders.show', $transaction) }}" class="flex items-start justify-between gap-3 border-t border-[rgba(148,163,184,0.08)] p-4">
+                <span class="min-w-0">
+                    <span class="block truncate font-mono text-[10px] font-bold text-[#cebdff]">#{{ $transaction->invoice_code }}</span>
+                    <span class="mt-1 block truncate text-xs font-bold text-[#e7f1ff]">{{ $transaction->user->name ?? 'Tidak diketahui' }}</span>
+                    <span class="mt-1 block text-[9px] text-[#8096af]">{{ $transaction->ordered_at->translatedFormat('d M Y') }}</span>
+                </span>
+                <span class="shrink-0 text-right">
+                    <span class="block text-[11px] font-bold text-[#edf6ff]">Rp {{ number_format($transaction->total_price, 0, ',', '.') }}</span>
+                    <span class="dash-status {{ $statusTone[$transaction->status] ?? 'is-lav' }} mt-2">{{ \App\Support\StatusLabel::label($transaction->status) }}</span>
+                </span>
             </a>
         @empty
-            <p class="px-5 py-10 text-center text-sm text-slate-500">Belum ada transaksi</p>
+            <p class="p-8 text-center text-xs">Belum ada transaksi.</p>
         @endforelse
     </div>
-    <div class="hidden overflow-x-auto xl:block">
-        <table class="w-full text-left">
+
+    <div class="dash-table-wrap dash-desktop-orders">
+        <table class="dash-table">
             <caption class="sr-only">Sepuluh transaksi terbaru</caption>
-            <thead class="border-b border-slate-200 bg-slate-100">
+            <thead>
                 <tr>
-                    <th scope="col" class="px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-700">ID transaksi</th>
-                    <th scope="col" class="px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-700">Tanggal</th>
-                    <th scope="col" class="px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-700">Pelanggan</th>
-                    <th scope="col" class="px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-700">Jumlah</th>
-                    <th scope="col" class="px-6 py-3 text-xs font-semibold uppercase tracking-wider text-slate-700">Status</th>
-                    <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-700">Aksi</th>
+                    <th scope="col">No. Invoice</th>
+                    <th scope="col">Pelanggan</th>
+                    <th scope="col">Tanggal</th>
+                    <th scope="col" class="text-right">Total</th>
+                    <th scope="col" class="text-center">Status</th>
+                    <th scope="col" class="text-right">Aksi</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody>
                 @forelse($recentTransactions as $transaction)
-                    @php($badge = $statusTone[$transaction->status] ?? 'bg-slate-100 text-slate-700 ring-slate-600/10')
-                    <tr class="bg-white hover:bg-slate-50">
-                        <td class="px-6 py-4 text-sm font-bold text-slate-900">#{{ $transaction->invoice_code }}</td>
-                        <td class="px-6 py-4 text-sm text-slate-600">{{ $transaction->ordered_at->translatedFormat('d M Y') }}</td>
-                        <td class="px-6 py-4 text-sm font-medium text-slate-700">{{ $transaction->user->name ?? 'Tidak diketahui' }}</td>
-                        <td class="px-6 py-4 text-sm font-bold text-slate-900">Rp {{ number_format($transaction->total_price, 0, ',', '.') }}</td>
-                        <td class="px-6 py-4"><span class="inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset {{ $badge }}">{{ \App\Support\StatusLabel::label($transaction->status) }}</span></td>
-                        <td class="px-6 py-4 text-right"><a href="{{ route('admin.orders.show', $transaction->id) }}" aria-label="Lihat pesanan {{ $transaction->invoice_code }}" class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"><span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span></a></td>
+                    <tr>
+                        <td><span class="font-mono font-bold text-[#cebdff]">#{{ $transaction->invoice_code }}</span></td>
+                        <td><span class="block font-bold text-[#e8f2ff]">{{ $transaction->user->name ?? 'Tidak diketahui' }}</span><span class="mt-0.5 block text-[8px] text-[#7890aa]">{{ $transaction->user->email ?? '-' }}</span></td>
+                        <td><span class="text-[#9db2ca]">{{ $transaction->ordered_at->translatedFormat('d M Y') }}</span></td>
+                        <td class="text-right"><span class="font-bold text-[#edf6ff]">Rp {{ number_format($transaction->total_price, 0, ',', '.') }}</span></td>
+                        <td class="text-center"><span class="dash-status {{ $statusTone[$transaction->status] ?? 'is-lav' }}">{{ \App\Support\StatusLabel::label($transaction->status) }}</span></td>
+                        <td class="text-right"><a href="{{ route('admin.orders.show', $transaction) }}" class="dash-action" aria-label="Lihat pesanan {{ $transaction->invoice_code }}"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="px-6 py-10 text-center text-sm text-slate-500">Belum ada transaksi</td></tr>
+                    <tr><td colspan="6" class="py-10 text-center text-xs">Belum ada transaksi.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -179,21 +217,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!canvas) return;
     const sales = @json($salesByMonth);
     if (!sales.length) return;
+    const themePalette = () => document.documentElement.classList.contains('light')
+        ? { theme: 'light', line: '#6d4aff', pointBorder: '#ffffff', grid: 'rgba(15, 23, 42, 0.07)', tick: '#667085', tooltipBg: '#ffffff', tooltipBorder: 'rgba(109, 74, 255, 0.22)', tooltipTitle: '#5b3df0', tooltipBody: '#101828', fillTop: 'rgba(109, 74, 255, 0.18)', fillBottom: 'rgba(109, 74, 255, 0.01)' }
+        : { theme: 'dark', line: '#cebdff', pointBorder: '#0b1a2a', grid: 'rgba(148, 163, 184, 0.08)', tick: '#9db2c9', tooltipBg: '#122131', tooltipBorder: 'rgba(206, 189, 255, 0.25)', tooltipTitle: '#cebdff', tooltipBody: '#e8f2ff', fillTop: 'rgba(206, 189, 255, 0.32)', fillBottom: 'rgba(206, 189, 255, 0.01)' };
+    const makeFill = (colors) => {
+        const gradient = canvas.getContext('2d').createLinearGradient(0, 0, 0, 280);
+        gradient.addColorStop(0, colors.fillTop);
+        gradient.addColorStop(1, colors.fillBottom);
+        return gradient;
+    };
+    let colors = themePalette();
     const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
     const rupiah = new Intl.NumberFormat('id-ID');
     const labels = sales.map((item) => {
         const [year, month] = item.month.split('-').map(Number);
         return new Date(year, month - 1, 1).toLocaleDateString('id-ID', { month: 'short' });
     });
-    const themeColors = (dark = document.documentElement.classList.contains('dark')) => {
-        return {
-            line: dark ? '#a5b4fc' : '#4338ca',
-            fill: dark ? 'rgba(165,180,252,.12)' : 'rgba(67,56,202,.10)',
-            grid: dark ? '#1e293b' : '#eef2ff',
-            tick: dark ? '#cbd5e1' : '#64748b'
-        };
-    };
-    let colors = themeColors();
     const chart = new Chart(canvas, {
         type: 'line',
         data: {
@@ -201,53 +240,73 @@ document.addEventListener('DOMContentLoaded', () => {
             datasets: [{
                 data: sales.map((item) => Number(item.total)),
                 borderColor: colors.line,
-                backgroundColor: colors.fill,
+                backgroundColor: makeFill(colors),
                 pointBackgroundColor: colors.line,
-                pointBorderColor: colors.line,
+                pointBorderColor: colors.pointBorder,
+                pointBorderWidth: 2,
                 fill: true,
-                tension: .35,
-                borderWidth: 2,
-                pointRadius: 3,
-                pointHoverRadius: 5
+                tension: 0.4,
+                borderWidth: 3,
+                pointRadius: 3.5,
+                pointHoverRadius: 6.5,
+                pointHoverBorderWidth: 3
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            layout: { padding: { left: 4, right: 4, top: 6 } },
+            layout: { padding: { left: 2, right: 6, top: 8 } },
             interaction: { mode: 'index', intersect: false },
+            animation: { duration: 950, easing: 'easeOutQuart' },
             plugins: {
                 legend: { display: false },
-                tooltip: { callbacks: { label: (context) => 'Rp ' + rupiah.format(context.parsed.y) } }
+                tooltip: {
+                    backgroundColor: colors.tooltipBg,
+                    borderColor: colors.tooltipBorder,
+                    borderWidth: 1,
+                    titleColor: colors.tooltipTitle,
+                    bodyColor: colors.tooltipBody,
+                    padding: 12,
+                    cornerRadius: 10,
+                    caretSize: 5,
+                    displayColors: false,
+                    callbacks: { label: (item) => 'Rp ' + rupiah.format(item.parsed.y) }
+                }
             },
             scales: {
                 y: {
                     beginAtZero: true,
-                    grace: '8%',
+                    grace: '10%',
+                    border: { display: false },
                     grid: { color: colors.grid },
-                    ticks: { color: colors.tick, padding: 8, callback: (value) => 'Rp ' + compact.format(value) }
+                    ticks: { color: colors.tick, padding: 9, font: { family: 'Plus Jakarta Sans', size: 9 }, callback: (value) => 'Rp ' + compact.format(value) }
                 },
-                x: { grid: { display: false }, ticks: { color: colors.tick } }
+                x: {
+                    border: { display: false },
+                    grid: { display: false },
+                    ticks: { color: colors.tick, padding: 8, font: { family: 'Plus Jakarta Sans', size: 9 } }
+                }
             }
         }
     });
 
-    const applyChartTheme = (dark) => {
-        colors = themeColors(dark);
-        const dataset = chart.data.datasets[0];
-        dataset.borderColor = colors.line;
-        dataset.backgroundColor = colors.fill;
-        dataset.pointBackgroundColor = colors.line;
-        dataset.pointBorderColor = colors.line;
+    const applyChartTheme = () => {
+        colors = themePalette();
+        chart.data.datasets[0].borderColor = colors.line;
+        chart.data.datasets[0].backgroundColor = makeFill(colors);
+        chart.data.datasets[0].pointBackgroundColor = colors.line;
+        chart.data.datasets[0].pointBorderColor = colors.pointBorder;
+        chart.options.plugins.tooltip.backgroundColor = colors.tooltipBg;
+        chart.options.plugins.tooltip.borderColor = colors.tooltipBorder;
+        chart.options.plugins.tooltip.titleColor = colors.tooltipTitle;
+        chart.options.plugins.tooltip.bodyColor = colors.tooltipBody;
         chart.options.scales.y.grid.color = colors.grid;
         chart.options.scales.y.ticks.color = colors.tick;
         chart.options.scales.x.ticks.color = colors.tick;
         chart.update('none');
     };
 
-    window.addEventListener('themechange', () => applyChartTheme(document.documentElement.classList.contains('dark')));
-    window.addEventListener('beforeprint', () => applyChartTheme(false));
-    window.addEventListener('afterprint', () => applyChartTheme(document.documentElement.classList.contains('dark')));
+    window.addEventListener('themechange', applyChartTheme);
 });
 </script>
 @endpush

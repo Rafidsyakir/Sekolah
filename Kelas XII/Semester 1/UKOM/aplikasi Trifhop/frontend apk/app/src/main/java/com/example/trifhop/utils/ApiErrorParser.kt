@@ -10,10 +10,12 @@ import retrofit2.Response
  * @param message pesan yang siap ditampilkan ke user
  * @param retryAfterSeconds detik tunggu (dari field `retry_after`) bila ada,
  *        misalnya pada response 429 (rate limit / cooldown kirim ulang OTP).
+ * @param fieldErrors pesan pertama per field agar form bisa menandai input.
  */
 data class ParsedApiError(
     val message: String,
-    val retryAfterSeconds: Int? = null
+    val retryAfterSeconds: Int? = null,
+    val fieldErrors: Map<String, String> = emptyMap()
 )
 
 /**
@@ -35,11 +37,15 @@ object ApiErrorParser {
 
         var message: String? = null
         var retryAfter: Int? = null
+        var fieldErrors: Map<String, String> = emptyMap()
 
         if (!rawBody.isNullOrBlank()) {
             try {
                 val error = gson.fromJson(rawBody, ErrorResponse::class.java)
-                val firstFieldError = error?.errors?.values?.firstOrNull()?.firstOrNull()
+                fieldErrors = error?.errors.orEmpty()
+                    .mapValues { (_, messages) -> messages.firstOrNull().orEmpty() }
+                    .filterValues { it.isNotBlank() }
+                val firstFieldError = fieldErrors.values.firstOrNull()
                 message = firstFieldError ?: error?.message
                 retryAfter = error?.retryAfter
             } catch (_: Exception) {
@@ -49,7 +55,7 @@ object ApiErrorParser {
 
         if (message.isNullOrBlank()) {
             message = when (response.code()) {
-                401 -> "Email atau kata sandi tidak sesuai."
+                401 -> "Sesi kamu berakhir. Silakan masuk kembali."
                 403 -> "Akses ditolak."
                 404 -> "Data tidak ditemukan."
                 422 -> fallback
@@ -59,6 +65,10 @@ object ApiErrorParser {
             }
         }
 
-        return ParsedApiError(message = message, retryAfterSeconds = retryAfter)
+        return ParsedApiError(
+            message = message,
+            retryAfterSeconds = retryAfter,
+            fieldErrors = fieldErrors
+        )
     }
 }

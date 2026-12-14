@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\User;
 
 class ProductSeeder extends Seeder
 {
@@ -521,7 +522,12 @@ class ProductSeeder extends Seeder
             ],
         ];
 
+        $adminId = User::where('role', 'admin')->value('id');
+
         foreach ($products as $product) {
+            // Katalog bawaan adalah milik admin agar toko resmi langsung terisi.
+            $product['user_id'] = $adminId;
+            $product['review_status'] = 'approved';
             Product::updateOrCreate(['name' => $product['name']], $product);
         }
     }

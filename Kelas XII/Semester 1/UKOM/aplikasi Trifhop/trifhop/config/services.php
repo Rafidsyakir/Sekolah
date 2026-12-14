@@ -34,9 +34,41 @@ return [
         'client_key' => env('MIDTRANS_CLIENT_KEY'),
         'mode' => env('MIDTRANS_MODE', 'sandbox'),
         'enable_3d_secure' => env('MIDTRANS_ENABLE_3D_SECURE', true),
+        // Kosongkan untuk memakai {APP_URL}/api/midtrans/notification otomatis,
+        // sehingga callback ikut menyesuaikan saat beralih ke URL ngrok.
         'notification_url' => env('MIDTRANS_NOTIFICATION_URL'),
         'success_redirect_url' => env('MIDTRANS_SUCCESS_REDIRECT_URL', 'https://checkout.trifhop/success'),
         'failure_redirect_url' => env('MIDTRANS_FAILURE_REDIRECT_URL', 'https://checkout.trifhop/failed'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tunnel Publik (ngrok / cloudflared)
+    |--------------------------------------------------------------------------
+    |
+    | Isi url lewat helper `tunnel.ps1 -Set` setiap kali ngrok dijalankan.
+    | Bila kosong, aplikasi otomatis kembali memakai APP_URL (LAN/lokal).
+    |
+    */
+    'tunnel' => [
+        'url' => env('TUNNEL_URL'),
+        // Host yang boleh dianggap proxy terpercaya ("*" = semua, aman
+        // karena Laravel hanya membaca header forward dari host ini).
+        'trusted_proxies' => env('APP_TRUSTED_PROXIES', '*'),
+    ],
+
+    'captcha' => [
+        // slider_puzzle | turnstile | hybrid. Bila kredensial Turnstile kosong,
+        // aplikasi otomatis memakai slider_puzzle agar auth tidak terkunci.
+        'mode' => env('CAPTCHA_MODE', 'hybrid'),
+
+        'turnstile' => [
+            'site_key' => env('TURNSTILE_SITE_KEY'),
+            'secret_key' => env('TURNSTILE_SECRET_KEY'),
+            'verify_url' => env('TURNSTILE_VERIFY_URL', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+            'origin' => env('TURNSTILE_WEBVIEW_ORIGIN', 'https://trifhop.app'),
+            'timeout' => (int) env('TURNSTILE_TIMEOUT', 8),
+        ],
     ],
 
     'google' => [

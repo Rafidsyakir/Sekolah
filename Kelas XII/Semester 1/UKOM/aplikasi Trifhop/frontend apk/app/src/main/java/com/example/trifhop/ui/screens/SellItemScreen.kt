@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,7 +72,7 @@ fun SellItemScreen(
 ) {
     val context = LocalContext.current
     val sellViewModel: SellItemViewModel = viewModel()
-    val mainViewModel: MainViewModel = viewModel()
+    val mainViewModel: MainViewModel = viewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
     val uiState by sellViewModel.state.collectAsState()
     val categories by mainViewModel.categories.collectAsState()
 
@@ -82,6 +83,8 @@ fun SellItemScreen(
     var color by rememberSaveable { mutableStateOf("") }
     var variantsInput by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
+    var stockInput by rememberSaveable { mutableStateOf("1") }
+    var weightInput by rememberSaveable { mutableStateOf("") }
     var selectedCondition by rememberSaveable { mutableStateOf(ProductCondition.LIKE_NEW) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedMainImageUri by remember { mutableStateOf<Uri?>(null) }
@@ -91,10 +94,12 @@ fun SellItemScreen(
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
+    val formGuide = remember(selectedCategory) { productFormGuide(selectedCategory) }
     val priceFormatter = remember { NumberFormat.getNumberInstance(Locale("id", "ID")) }
     val hasDraft = name.isNotBlank() || price.isNotBlank() || size.isNotBlank() ||
         brand.isNotBlank() || color.isNotBlank() || variantsInput.isNotBlank() ||
-        description.isNotBlank() || selectedCategoryId != null ||
+        description.isNotBlank() || stockInput != "1" || weightInput.isNotBlank() ||
+        selectedCategoryId != null ||
         selectedMainImageUri != null || selectedAdditionalImageUris.isNotEmpty()
 
     BackHandler(enabled = hasDraft) { showDiscardDialog = true }
@@ -203,7 +208,7 @@ fun SellItemScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
                     Text(
                         "Jual Barang",
@@ -393,7 +398,7 @@ LazyRow(
                 value = name,
                 onValueChange = { name = it },
                 label = "Nama barang",
-                placeholder = "Contoh: Vintage Denim Jacket",
+                placeholder = "Contoh: Kamera mirrorless, jaket denim, atau sepatu lari",
                 leadingIcon = Icons.Outlined.ShoppingBag
             )
 
@@ -493,30 +498,28 @@ LazyRow(
 
             Spacer(Modifier.height(12.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TrifhopTextField(
-                    value = size,
-                    onValueChange = { size = it },
-                    label = "Ukuran",
-                    placeholder = "M / L / XL",
-                    modifier = Modifier.weight(1f)
-                )
-                TrifhopTextField(
-                    value = brand,
-                    onValueChange = { brand = it },
-                    label = "Brand",
-                    placeholder = "Uniqlo",
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            FlexibleSizeField(
+                value = size,
+                onValueChange = { size = it.take(50) },
+                guide = formGuide
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            TrifhopTextField(
+                value = brand,
+                onValueChange = { brand = it.take(100) },
+                label = formGuide.brandLabel,
+                placeholder = formGuide.brandPlaceholder
+            )
 
             Spacer(Modifier.height(12.dp))
 
             TrifhopTextField(
                 value = color,
-                onValueChange = { color = it },
-                label = "Warna",
-                placeholder = "Hitam",
+                onValueChange = { color = it.take(50) },
+                label = "Warna (opsional)",
+                placeholder = "Contoh: Hitam, Biru, atau warna lain",
                 leadingIcon = Icons.Outlined.Palette
             )
 
@@ -524,22 +527,48 @@ LazyRow(
 
             TrifhopTextField(
                 value = variantsInput,
-                onValueChange = { variantsInput = it },
-                label = "Varian (opsional)",
-                placeholder = "M, L, XL — pisahkan dengan koma",
-                supportingText = "Pembeli memilih salah satu varian di halaman produk."
+                onValueChange = { variantsInput = it.take(1000) },
+                label = formGuide.variantLabel,
+                placeholder = formGuide.variantPlaceholder,
+                supportingText = formGuide.variantHint
             )
 
             Spacer(Modifier.height(12.dp))
 
             TrifhopTextField(
                 value = description,
-                onValueChange = { description = it },
-                label = "Deskripsi",
-                placeholder = "Ceritakan kondisi, minus, dan detail barang...",
+                onValueChange = { description = it.take(5000) },
+                label = "Deskripsi jujur",
+                placeholder = "Ceritakan kondisi, minus, bekas pemakaian, dan detail barang...",
+                supportingText = "Minimal 20 karakter. Sebutkan minus agar pembeli tidak kecewa.",
                 singleLine = false,
                 minLines = 4
             )
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(modifier = Modifier.weight(1f)) {
+                    TrifhopTextField(
+                        value = stockInput,
+                        onValueChange = { stockInput = it.filter(Char::isDigit).take(3) },
+                        label = "Stok",
+                        placeholder = "1",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    TrifhopTextField(
+                        value = weightInput,
+                        onValueChange = { weightInput = it.filter(Char::isDigit).take(5) },
+                        label = "Berat (gram)",
+                        placeholder = "500",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                }
+            }
 
             if (localError != null) {
                 Spacer(Modifier.height(12.dp))
@@ -576,6 +605,8 @@ LazyRow(
                     val mainImageUri = selectedMainImageUri
                     val additionalImageUris = selectedAdditionalImageUris
                     val parsedPrice = price.toLongOrNull()
+                    val parsedStock = stockInput.toIntOrNull()
+                    val parsedWeight = weightInput.toIntOrNull()
 
                     when {
                         token == null -> {
@@ -589,6 +620,15 @@ LazyRow(
                         }
                         parsedPrice == null || parsedPrice < 1000 -> {
                             localError = "Harga minimal Rp 1.000."
+                        }
+                        description.trim().length < 20 -> {
+                            localError = "Deskripsi minimal 20 karakter dan wajib menjelaskan kondisi barang."
+                        }
+                        parsedStock == null || parsedStock < 1 -> {
+                            localError = "Stok minimal 1."
+                        }
+                        parsedWeight == null || parsedWeight < 100 -> {
+                            localError = "Berat minimal 100 gram."
                         }
                         mainImageUri == null -> {
                             localError = "Pilih foto produk utama terlebih dahulu."
@@ -610,7 +650,8 @@ LazyRow(
                                     "size" to size.trim().toPart(),
                                     "brand" to brand.trim().toPart(),
                                     "color" to color.trim().toPart(),
-                                    "stock" to "1".toPart(),
+                                    "stock" to parsedStock.toString().toPart(),
+                                    "weight" to parsedWeight.toString().toPart(),
                                     "variants" to variantsInput.trim().toPart()
                                 )
                                 

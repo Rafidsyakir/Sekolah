@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CaptchaController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\OrderController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\ReferralController;
+use App\Http\Controllers\Api\AuctionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,6 +30,9 @@ use App\Http\Controllers\Api\ReferralController;
 */
 
 // PUBLIC ROUTES (No authentication required)
+// Captcha slider puzzle: dibuat di server, divalidasi sekali pakai.
+Route::get('/auth/captcha', [CaptchaController::class, 'show'])->middleware('throttle:30,1');
+
 // Batasi percobaan autentikasi untuk mengurangi brute force dan spam OTP.
 Route::middleware('throttle:10,1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
@@ -39,6 +44,10 @@ Route::middleware('throttle:10,1')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/auth/google', [AuthController::class, 'googleLogin']);
 });
+
+// Lelang publik
+Route::get('/auctions', [AuctionController::class, 'index']);
+Route::get('/auctions/{auction}', [AuctionController::class, 'show']);
 
 // Products
 Route::get('/products', [ProductController::class, 'index']);
@@ -81,6 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Seller consignment and wallet
     Route::get('/my-products', [SellerProductController::class, 'index']);
     Route::post('/products', [SellerProductController::class, 'store']);
+    Route::post('/my-products/{product}/resubmit', [SellerProductController::class, 'resubmit']);
     Route::get('/wallet', [WalletController::class, 'index']);
     Route::post('/wallet/withdraw', [WalletController::class, 'withdraw']);
 
@@ -128,14 +138,29 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/products/{productId}/reviews', [ProductReviewController::class, 'store']);
     Route::delete('/products/{productId}/reviews', [ProductReviewController::class, 'destroy']);
     
+    // Lelang (butuh login)
+    Route::post('/auctions', [AuctionController::class, 'store']);
+    Route::post('/auctions/{auction}/bids', [AuctionController::class, 'bid']);
+    Route::post('/auctions/{auction}/buyout', [AuctionController::class, 'buyout']);
+    Route::post('/auctions/{auction}/watch', [AuctionController::class, 'watch']);
+    Route::patch('/auctions/{auction}/shipping-address', [AuctionController::class, 'updateShippingAddress']);
+    Route::post('/auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
+    Route::post('/auctions/{auction}/resubmit', [AuctionController::class, 'resubmit']);
+    Route::post('/auctions/{auction}/relist', [AuctionController::class, 'relist']);
+    Route::get('/my-auctions', [AuctionController::class, 'myAuctions']);
+    Route::get('/my-bids', [AuctionController::class, 'myBids']);
+    Route::get('/my-watched-auctions', [AuctionController::class, 'myWatched']);
+
     // Orders
     Route::post('/orders', [OrderController::class, 'store']);
     Route::post('/checkout', [CheckoutController::class, 'checkout']);
+    // Route statis harus didaftarkan sebelum /orders/{id} agar tidak tertangkap
+    // sebagai ID pesanan.
     Route::get('/orders/current', [OrderController::class, 'current']);
     Route::get('/orders/past', [OrderController::class, 'past']);
+    Route::get('/orders/track/{invoiceCode}', [OrderController::class, 'track']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
     Route::get('/orders/{id}/payment-status', [CheckoutController::class, 'checkPaymentStatus']);
     Route::post('/orders/{id}/confirm-received', [OrderController::class, 'confirmReceived']);
-Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel']);
-    Route::get('/orders/track/{invoiceCode}', [OrderController::class, 'track']);
+    Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel']);
 });

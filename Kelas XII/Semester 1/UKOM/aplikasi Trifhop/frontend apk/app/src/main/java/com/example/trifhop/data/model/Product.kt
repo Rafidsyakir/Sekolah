@@ -16,6 +16,7 @@ data class Product(
     val size: String,
     val status: String,
     val stock: Int,
+    val weight: Int = 500,
 
     @SerializedName("brand")
     val brand: String? = null,
@@ -43,6 +44,12 @@ data class Product(
 
     @SerializedName("review_status")
     val reviewStatus: String = "approved",
+
+    @SerializedName("sale_type")
+    val saleType: String = "fixed",
+
+    @SerializedName("auction_id")
+    val auctionId: Int? = null,
 
     @SerializedName("rejection_reason")
     val rejectionReason: String? = null,

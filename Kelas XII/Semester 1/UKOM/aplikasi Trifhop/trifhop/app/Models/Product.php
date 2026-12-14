@@ -52,6 +52,7 @@ class Product extends Model
         'specifications',
         'price',
         'stock',
+        'weight',
         'reserved_stock',
         'condition',
         'size',
@@ -60,6 +61,7 @@ class Product extends Model
         'image_url',
         'additional_images',
         'status',
+        'sale_type',
         'is_featured',
         'rating',
         'view_count',
@@ -75,12 +77,14 @@ class Product extends Model
     protected $casts = [
         'price' => 'integer',
         'stock' => 'integer',
+        'weight' => 'integer',
         'reserved_stock' => 'integer',
         'view_count' => 'integer',
         'purchase_count' => 'integer',
         'is_featured' => 'boolean',
         'rating' => 'integer',
         'additional_images' => 'array',
+        'sale_type' => 'string',
         'last_restocked_at' => 'datetime',
     ];
 
@@ -114,6 +118,14 @@ class Product extends Model
     public function variants()
     {
         return $this->hasMany(ProductVariant::class)->orderBy('id');
+    }
+
+    /**
+     * Data lelang untuk produk dengan sale_type = auction.
+     */
+    public function auction()
+    {
+        return $this->hasOne(Auction::class);
     }
 
     /**
@@ -239,8 +251,9 @@ class Product extends Model
         if (filter_var($this->image_url, FILTER_VALIDATE_URL)) {
             return $this->image_url; // Sudah URL
         }
-        // Convert path jadi URL lengkap
-        return url($this->image_url);
+
+        // Selalu ikuti host aktif (ngrok HTTPS / LAN), termasuk path storage.
+        return \App\Support\PublicUrl::storageUrl($this->image_url);
     }
 
     /**

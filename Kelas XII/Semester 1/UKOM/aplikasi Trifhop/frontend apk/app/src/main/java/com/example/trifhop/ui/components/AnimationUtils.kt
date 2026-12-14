@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -16,32 +17,55 @@ import kotlinx.coroutines.delay
  * Navigation Animations - Premium Feel
  */
 fun slideInFromRight() = slideInHorizontally(
-    initialOffsetX = { fullWidth -> fullWidth },
-    animationSpec = tween(300, easing = FastOutSlowInEasing)
-) + fadeIn(animationSpec = tween(300))
+    initialOffsetX = { fullWidth -> fullWidth / 10 },
+    animationSpec = tween(280, easing = FastOutSlowInEasing)
+) + fadeIn(animationSpec = tween(220, easing = LinearEasing))
 
 fun slideOutToLeft() = slideOutHorizontally(
-    targetOffsetX = { fullWidth -> -fullWidth },
-    animationSpec = tween(300, easing = FastOutSlowInEasing)
-) + fadeOut(animationSpec = tween(300))
+    targetOffsetX = { fullWidth -> -fullWidth / 16 },
+    animationSpec = tween(200, easing = FastOutSlowInEasing)
+) + fadeOut(animationSpec = tween(180, easing = LinearEasing))
 
 fun slideInFromLeft() = slideInHorizontally(
-    initialOffsetX = { fullWidth -> -fullWidth },
-    animationSpec = tween(300, easing = FastOutSlowInEasing)
-) + fadeIn(animationSpec = tween(300))
+    initialOffsetX = { fullWidth -> -fullWidth / 10 },
+    animationSpec = tween(280, easing = FastOutSlowInEasing)
+) + fadeIn(animationSpec = tween(220, easing = LinearEasing))
 
 fun slideOutToRight() = slideOutHorizontally(
-    targetOffsetX = { fullWidth -> fullWidth },
-    animationSpec = tween(300, easing = FastOutSlowInEasing)
-) + fadeOut(animationSpec = tween(300))
+    targetOffsetX = { fullWidth -> fullWidth / 16 },
+    animationSpec = tween(200, easing = FastOutSlowInEasing)
+) + fadeOut(animationSpec = tween(180, easing = LinearEasing))
 
 fun fadeInTransition() = fadeIn(
-    animationSpec = tween(400, easing = LinearEasing)
+    animationSpec = tween(240, easing = LinearEasing)
 )
 
 fun fadeOutTransition() = fadeOut(
-    animationSpec = tween(400, easing = LinearEasing)
+    animationSpec = tween(200, easing = LinearEasing)
 )
+
+/**
+ * Tactile scale that follows a real interaction source without stealing clicks.
+ * Use on cards, pills and primary buttons for the Obsidian "soft press" feel.
+ */
+fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.975f
+): Modifier = composed {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "press_scale"
+    )
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
 
 /**
  * Scale animation on press - Premium button feel

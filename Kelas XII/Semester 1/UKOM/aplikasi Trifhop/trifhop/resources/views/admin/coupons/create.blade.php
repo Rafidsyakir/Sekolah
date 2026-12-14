@@ -3,8 +3,8 @@
 @section('title','Tambah Kupon')
 
 @section('content')
-<div class="max-w-3xl">
-    <div class="mb-8"><h1 class="text-3xl font-bold tracking-tight text-slate-900">Tambah Kupon</h1><p class="mt-2 text-sm text-slate-500">Buat kode diskon untuk checkout pelanggan.</p></div>
+<div class="mx-auto max-w-3xl">
+    <div class="mb-8"><p class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Promosi &amp; kampanye</p><h1 class="text-3xl font-bold tracking-tight text-slate-900">Tambah Kupon</h1><p class="mt-2 text-sm text-slate-500">Buat kode diskon untuk checkout pelanggan.</p></div>
     <form method="POST" action="{{ route('admin.coupons.store') }}" class="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">@csrf
         <div><label for="coupon-code" class="mb-2 block text-sm font-semibold text-slate-700">Kode Kupon</label><input id="coupon-code" name="code" value="{{ old('code') }}" required class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm uppercase text-slate-900" placeholder="WELCOME10">@error('code')<p class="mt-1 text-sm text-rose-700">{{ $message }}</p>@enderror</div>
         <div class="grid gap-5 md:grid-cols-2">

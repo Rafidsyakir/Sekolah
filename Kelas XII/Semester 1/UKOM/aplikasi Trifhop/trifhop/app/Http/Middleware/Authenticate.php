@@ -17,6 +17,6 @@ class Authenticate extends Middleware
             return null;
         }
 
-        return route('login');
+        return route('admin.login');
     }
 }

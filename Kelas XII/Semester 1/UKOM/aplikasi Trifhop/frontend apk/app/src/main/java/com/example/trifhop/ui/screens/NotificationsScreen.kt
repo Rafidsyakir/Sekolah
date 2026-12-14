@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
@@ -30,6 +31,8 @@ import com.example.trifhop.data.network.AppNotification
 import com.example.trifhop.data.network.RetrofitClient
 import com.example.trifhop.ui.components.formatChatTimestamp
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.StudioTabRail
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -77,7 +80,7 @@ fun NotificationsScreen(navController: NavController, userPreferences: UserPrefe
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = { Text("Notifikasi", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 18.sp) },
                 navigationIcon = { IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Charcoal) } },
                 actions = {
@@ -125,10 +128,11 @@ fun NotificationsScreen(navController: NavController, userPreferences: UserPrefe
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = selectedTab, containerColor = SurfaceWhite, contentColor = IndigoPrimary) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Pesanan", fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium) })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Lainnya", fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium) })
-            }
+            StudioTabRail(
+                labels = listOf("Pesanan", "Lainnya"),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
 
             val visible = notifications.filter {
                 if (selectedTab == 0) it.type.startsWith("order") else !it.type.startsWith("order")
@@ -216,6 +220,7 @@ fun NotificationsScreen(navController: NavController, userPreferences: UserPrefe
 }
 
 private fun notificationIcon(type: String): ImageVector = when {
+    type.contains("auction") -> Icons.Filled.Gavel
     type.contains("shipped") -> Icons.Filled.LocalShipping
     type.contains("order") -> Icons.Filled.ShoppingBag
     type.contains("payment") -> Icons.Filled.Payments
@@ -223,6 +228,7 @@ private fun notificationIcon(type: String): ImageVector = when {
 }
 
 private fun notificationLabel(type: String): String = when {
+    type.contains("auction") -> "Lelang"
     type.contains("shipped") -> "Pengiriman"
     type.contains("packed") -> "Dikemas"
     type.contains("order") -> "Pesanan"

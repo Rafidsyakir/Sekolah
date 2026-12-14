@@ -1,0 +1,27 @@
+# ============================================================
+# File yang TIDAK boleh masuk Git
+# ============================================================
+
+# Rahasia backend (Midtrans, Turnstile, APP_KEY)
+trifhop/.env
+trifhop/.env.*.local
+
+# ngrok: binary hasil unduhan + config yang berisi authtoken
+tools/ngrok/
+ngrok.exe
+.devrunner-state.json
+storage/logs/devrunner-*.log
+
+# Artefak build Android
+frontend apk/.gradle/
+frontend apk/build/
+frontend apk/app/build/
+frontend apk/local.properties
+frontend apk/.idea/
+*.apk
+
+# Artefak Python / OS
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store

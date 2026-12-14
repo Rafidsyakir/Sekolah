@@ -130,6 +130,7 @@ class ReportController extends Controller
 
         // Total Revenue (finished orders dalam periode)
         $totalRevenue = Transaction::where('status', 'finished')
+            ->paid()
             ->whereBetween('ordered_at', $dateRange)
             ->sum('total_price');
 
@@ -137,12 +138,13 @@ class ReportController extends Controller
         $totalOrders = Transaction::whereBetween('ordered_at', $dateRange)->count();
 
         $completedOrders = Transaction::where('status', 'finished')
+            ->paid()
             ->whereBetween('ordered_at', $dateRange)
             ->count();
 
         // Total Products Sold
         $productsSold = TransactionDetail::whereHas('transaction', function ($query) use ($dateRange) {
-            $query->where('status', 'finished')->whereBetween('ordered_at', $dateRange);
+            $query->where('status', 'finished')->paid()->whereBetween('ordered_at', $dateRange);
         })->sum('quantity');
 
         // Average Order Value dihitung dari order selesai, bukan semua status.
@@ -156,6 +158,7 @@ class ReportController extends Controller
             )
             ->whereBetween('ordered_at', $dateRange)
             ->where('status', 'finished')
+            ->paid()
             ->groupBy('month')
             ->orderBy('month', 'asc')
             ->get();
@@ -170,6 +173,7 @@ class ReportController extends Controller
             ->join('transaction_details', 'products.id', '=', 'transaction_details.product_id')
             ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
             ->where('transactions.status', 'finished')
+            ->whereRaw("UPPER(transactions.payment_status) IN ('PAID', 'SETTLEMENT', 'CAPTURE')")
             ->whereBetween('transactions.ordered_at', $dateRange)
             ->select('categories.name', DB::raw('SUM(transaction_details.price_at_purchase * transaction_details.quantity) as total'))
             ->groupBy('categories.id', 'categories.name')
@@ -185,6 +189,7 @@ class ReportController extends Controller
             ->join('transaction_details', 'products.id', '=', 'transaction_details.product_id')
             ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
             ->where('transactions.status', 'finished')
+            ->whereRaw("UPPER(transactions.payment_status) IN ('PAID', 'SETTLEMENT', 'CAPTURE')")
             ->whereBetween('transactions.ordered_at', $dateRange)
             ->groupBy('products.id')
             ->orderBy('sales_count', 'desc')

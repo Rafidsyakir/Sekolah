@@ -45,14 +45,17 @@ class AddressController extends Controller
 
         $address = Address::create([
             'user_id' => $userId,
-            'label' => $validated['label'] ?? 'Rumah',
+            'label' => $validated['label'],
             'recipient_name' => $validated['recipient_name'],
             'phone' => $validated['phone'],
             'address' => $validated['address'],
-            'district' => $validated['district'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'province' => $validated['province'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
+            'district' => $validated['district'],
+            'city' => $validated['city'],
+            'province' => $validated['province'],
+            'postal_code' => $validated['postal_code'],
+            'delivery_note' => $validated['delivery_note'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
             'is_default' => $makeDefault,
         ]);
 
@@ -79,16 +82,23 @@ class AddressController extends Controller
         }
 
         $address->update([
-            'label' => $validated['label'] ?? $address->label,
+            'label' => $validated['label'],
             'recipient_name' => $validated['recipient_name'],
             'phone' => $validated['phone'],
             'address' => $validated['address'],
-            'district' => $validated['district'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'province' => $validated['province'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
+            'district' => $validated['district'],
+            'city' => $validated['city'],
+            'province' => $validated['province'],
+            'postal_code' => $validated['postal_code'],
+            'delivery_note' => $validated['delivery_note'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
             'is_default' => $makeDefault,
         ]);
+
+        if (!$makeDefault && !Address::where('user_id', $address->user_id)->where('is_default', true)->exists()) {
+            $address->update(['is_default' => true]);
+        }
 
         return response()->json([
             'success' => true,
@@ -142,15 +152,30 @@ class AddressController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'label' => 'nullable|string|max:50',
+            'label' => 'required|string|max:50',
             'recipient_name' => 'required|string|max:100',
             'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+()\-\s]{8,20}$/'],
             'address' => 'required|string|max:500',
-            'district' => 'nullable|string|max:100',
-            'city' => 'nullable|string|max:100',
-            'province' => 'nullable|string|max:100',
-            'postal_code' => 'nullable|string|max:10',
+            'district' => 'required|string|max:100',
+            'city' => 'required|string|max:100',
+            'province' => 'required|string|max:100',
+            'postal_code' => ['required', 'string', 'regex:/^[0-9]{5}$/'],
+            'delivery_note' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric|between:-90,90|required_with:longitude',
+            'longitude' => 'nullable|numeric|between:-180,180|required_with:latitude',
             'is_default' => 'nullable|boolean',
+        ], [
+            'label.required' => 'Label alamat wajib diisi.',
+            'recipient_name.required' => 'Nama penerima wajib diisi.',
+            'phone.required' => 'Nomor telepon penerima wajib diisi.',
+            'phone.regex' => 'Format nomor telepon tidak valid.',
+            'address.required' => 'Alamat lengkap wajib diisi.',
+            'district.required' => 'Kecamatan wajib diisi.',
+            'city.required' => 'Kota/kabupaten wajib diisi.',
+            'province.required' => 'Provinsi wajib diisi.',
+            'postal_code.required' => 'Kode pos wajib diisi.',
+            'postal_code.regex' => 'Kode pos harus 5 digit angka.',
+            'delivery_note.max' => 'Catatan alamat maksimal 255 karakter.',
         ]);
     }
 }

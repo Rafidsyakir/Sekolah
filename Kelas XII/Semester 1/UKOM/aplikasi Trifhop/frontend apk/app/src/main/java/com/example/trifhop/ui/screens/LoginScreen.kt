@@ -4,8 +4,14 @@ import android.app.Activity
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -14,12 +20,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -33,14 +43,19 @@ import com.example.trifhop.data.local.UserPreferences
 import com.example.trifhop.data.model.GoogleLoginRequest
 import com.example.trifhop.data.model.LoginRequest
 import com.example.trifhop.data.network.RetrofitClient
+import com.example.trifhop.ui.components.StudioEyebrow
+import com.example.trifhop.ui.components.pressScale
 import com.example.trifhop.ui.components.TrifhopPrimaryButton
 import com.example.trifhop.ui.components.TrifhopTextField
 import com.example.trifhop.ui.theme.*
+import com.example.trifhop.utils.ApiErrorParser
+import com.example.trifhop.utils.AuthInputValidator
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 // Web Client ID dari Google Cloud Console (OAuth 2.0 → Web application)
 private const val GOOGLE_WEB_CLIENT_ID = "663024475354-vh4ib3j8l6bbl7omlcp7ocv6rvvbufo1.apps.googleusercontent.com"
@@ -50,7 +65,9 @@ private const val TAG = "LoginScreen"
 @Composable
 fun LoginScreen(
     navController: NavController,
-    userPreferences: UserPreferences
+    userPreferences: UserPreferences,
+    darkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {}
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -58,6 +75,8 @@ fun LoginScreen(
     var isLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -97,7 +116,7 @@ fun LoginScreen(
                             val response = RetrofitClient.apiService.googleLogin(
                                 GoogleLoginRequest(idToken)
                             )
-                            if (response.success && response.data != null) {
+                            if (response.success) {
                                 persistSession(response.data.user, response.data.token)
                                 navController.navigate("home") {
                                     popUpTo("login") { inclusive = true }
@@ -139,50 +158,90 @@ fun LoginScreen(
         }
     }
 
+    val themeInteraction = remember { MutableInteractionSource() }
+    val toggleRotation by animateFloatAsState(
+        targetValue = if (darkTheme) 0f else 180f,
+        animationSpec = tween(360, easing = FastOutSlowInEasing),
+        label = "login_theme_rotation"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SoftNeutral)
     ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(16.dp)
+                .size(40.dp)
+                .pressScale(themeInteraction, pressedScale = 0.92f)
+                .background(SurfaceWhite, CircleShape)
+                .border(1.dp, CardBorder, CircleShape)
+                .clickable(
+                    interactionSource = themeInteraction,
+                    indication = LocalIndication.current
+                ) { onDarkThemeChange(!darkTheme) },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                contentDescription = if (darkTheme) "Aktifkan mode terang" else "Aktifkan mode gelap",
+                tint = Charcoal,
+                modifier = Modifier
+                    .size(19.dp)
+                    .graphicsLayer { rotationZ = toggleRotation }
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(84.dp)
+                    .size(86.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape)
+                    .padding(4.dp)
                     .background(
-                        Brush.linearGradient(listOf(Emerald, EmeraldDark)),
+                        Brush.linearGradient(listOf(TrifhopForest, ObsidianPanel3)),
                         CircleShape
-                    ),
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.ShoppingBag,
                     contentDescription = null,
-                    modifier = Modifier.size(42.dp),
-                    tint = SurfaceWhite
+                    modifier = Modifier.size(34.dp),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
 
+            StudioEyebrow("Thrift & bids", color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = "Trifhop",
-                fontSize = 30.sp,
+                fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1.2).sp,
                 color = Charcoal
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Thrift premium, harga bersahabat.",
+                text = "Barang preloved, lelang seru.",
                 fontSize = 13.sp,
-                color = MutedSlate
+                color = MutedSlate,
+                letterSpacing = 0.1.sp
             )
 
             Spacer(Modifier.height(24.dp))
@@ -191,7 +250,10 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
+                )
             ) {
                 Column(
                     modifier = Modifier
@@ -199,10 +261,12 @@ fun LoginScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    StudioEyebrow("Akun")
                     Text(
                         text = "Masuk ke akunmu",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp,
                         color = Charcoal
                     )
                     Text(
@@ -215,18 +279,22 @@ fun LoginScreen(
                         value = email,
                         onValueChange = {
                             email = it
+                            emailError = null
                             errorMessage = null
                         },
                         label = "Email",
                         placeholder = "nama@email.com",
                         leadingIcon = Icons.Default.Email,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        isError = emailError != null,
+                        supportingText = emailError
                     )
 
                     TrifhopTextField(
                         value = password,
                         onValueChange = {
                             password = it
+                            passwordError = null
                             errorMessage = null
                         },
                         label = "Kata Sandi",
@@ -247,7 +315,9 @@ fun LoginScreen(
                         } else {
                             PasswordVisualTransformation()
                         },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = passwordError != null,
+                        supportingText = passwordError
                     )
 
                     if (errorMessage != null) {
@@ -280,8 +350,9 @@ fun LoginScreen(
                         text = "Masuk",
                         loading = isLoading,
                         onClick = {
-                            if (email.isBlank() || password.isBlank()) {
-                                errorMessage = "Email dan kata sandi wajib diisi."
+                            emailError = AuthInputValidator.emailError(email)
+                            passwordError = if (password.isBlank()) "Kata sandi wajib diisi." else null
+                            if (emailError != null || passwordError != null) {
                                 return@TrifhopPrimaryButton
                             }
 
@@ -294,13 +365,23 @@ fun LoginScreen(
                                         LoginRequest(email.trim(), password)
                                     )
 
-                                    if (response.success && response.data != null) {
+                                    if (response.success) {
                                         persistSession(response.data.user, response.data.token)
                                         navController.navigate("home") {
                                             popUpTo("login") { inclusive = true }
                                         }
                                     } else {
                                         errorMessage = response.message ?: "Login gagal"
+                                    }
+                                } catch (e: HttpException) {
+                                    val httpResponse = e.response()
+                                    if (httpResponse != null) {
+                                        val parsed = ApiErrorParser.parse(httpResponse, "Email atau kata sandi tidak sesuai.")
+                                        emailError = parsed.fieldErrors["email"]
+                                        passwordError = parsed.fieldErrors["password"]
+                                        errorMessage = if (parsed.fieldErrors.isEmpty()) parsed.message else null
+                                    } else {
+                                        errorMessage = "Email atau kata sandi tidak sesuai."
                                     }
                                 } catch (e: Exception) {
                                     errorMessage = "Tidak bisa terhubung ke server: ${e.localizedMessage}"
@@ -396,6 +477,26 @@ fun LoginScreen(
                     ) {
                         Text(
                             text = "Lanjut sebagai tamu",
+                            fontSize = 12.sp,
+                            color = MutedSlate
+                        )
+                    }
+
+                    TextButton(
+                        onClick = {
+                            navController.navigate(com.example.trifhop.ui.navigation.Screen.ConnectionInfo.route)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = MutedSlate,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Info Koneksi",
                             fontSize = 12.sp,
                             color = MutedSlate
                         )

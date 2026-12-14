@@ -3,129 +3,129 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark light">
     <title>Masuk Admin - Trifhop</title>
     <script>
-        (() => {
-            const key = 'trifhop-admin-theme';
-            let saved = null;
-            try { saved = localStorage.getItem(key); } catch (error) {}
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const dark = saved === 'dark' || (saved !== 'light' && prefersDark);
-            document.documentElement.classList.toggle('dark', dark);
-            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        (function () {
+            var key = 'trifhop-admin-theme';
+            var theme = 'dark';
+            try {
+                var saved = localStorage.getItem(key);
+                if (saved === 'light' || saved === 'dark') theme = saved;
+            } catch (error) { /* storage can be unavailable */ }
+            var root = document.documentElement;
+            root.classList.remove('dark', 'light');
+            root.classList.add(theme);
+            root.setAttribute('data-theme', theme);
+            root.style.colorScheme = theme;
+            var meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) meta.setAttribute('content', theme);
         })();
     </script>
     @vite('resources/css/app.css')
+    <link rel="stylesheet" href="{{ asset('css/admin-obsidian.css') }}?v=4">
+    <script src="{{ asset('js/admin-theme.js') }}" defer></script>
     <style>
-        body { font-family: Inter, sans-serif; background: #f8f9ff; }
-        .bg-grid-pattern { background-size: 32px 32px; background-image: linear-gradient(to right, rgba(99,102,241,.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(99,102,241,.05) 1px, transparent 1px); }
         .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
-
-        html.dark { color-scheme: dark; }
-        html.dark body { background: #070b14; color: #cbd5e1; }
-        html.dark .bg-grid-pattern { background-image: linear-gradient(to right, rgba(129,140,248,.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(129,140,248,.08) 1px, transparent 1px); }
-        html.dark .bg-white { background-color: #0f172a !important; }
-        html.dark .bg-slate-50 { background-color: #111827 !important; }
-        html.dark :is(.bg-indigo-50, .bg-emerald-50) { background-color: rgba(99,102,241,.16) !important; }
-        html.dark .bg-emerald-50 { background-color: rgba(16,185,129,.14) !important; }
-        html.dark .bg-rose-50 { background-color: rgba(244,63,94,.14) !important; }
-        html.dark .text-slate-900 { color: #f8fafc !important; }
-        html.dark .text-slate-800 { color: #f1f5f9 !important; }
-        html.dark .text-slate-700 { color: #e2e8f0 !important; }
-        html.dark .text-slate-600 { color: #cbd5e1 !important; }
-        html.dark :is(.text-slate-500, .text-slate-400) { color: #94a3b8 !important; }
-        html.dark .text-indigo-700 { color: #a5b4fc !important; }
-        html.dark .text-emerald-800 { color: #6ee7b7 !important; }
-        html.dark .text-emerald-600 { color: #34d399 !important; }
-        html.dark .text-rose-800 { color: #fda4af !important; }
-        html.dark :is(.border-slate-200\/80, .border-slate-200\/70, .border-slate-300, .border-indigo-100\/80, .border-indigo-200\/60) { border-color: #334155 !important; }
-        html.dark :is(.border-emerald-200\/60, .border-rose-200) { border-color: rgba(148,163,184,.3) !important; }
-        html.dark input { background-color: #0b1220 !important; border-color: #334155 !important; color: #f1f5f9 !important; }
-        html.dark input::placeholder { color: #64748b !important; }
-        html.dark input:focus { background-color: #0f172a !important; border-color: #818cf8 !important; }
-        html.dark input[type="checkbox"] { accent-color: #818cf8; }
-        html.dark :is([class*="hover:bg-slate-50"]):hover { background-color: #1e293b !important; }
     </style>
 </head>
-<body class="min-h-screen bg-[#f8f9ff] text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200">
-    <button id="login-theme-toggle" type="button" aria-label="Aktifkan tema gelap" aria-pressed="false" title="Aktifkan tema gelap"
-            class="fixed right-4 top-4 z-50 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/80 bg-white/95 text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
-        <span id="login-theme-icon" class="material-symbols-outlined text-lg" aria-hidden="true">dark_mode</span>
-    </button>
-    <main class="flex min-h-screen flex-col lg:flex-row">
-        <section class="bg-grid-pattern flex w-full flex-col justify-between border-b border-indigo-100/80 p-8 sm:p-12 lg:w-1/2 lg:border-b-0 lg:border-r lg:p-16">
-            <div>
-                <div class="mb-12 flex items-center gap-3.5">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-700 text-2xl font-extrabold text-white shadow-lg shadow-indigo-500/20">T</div>
-                    <div>
-                        <div class="flex items-center gap-2"><span class="font-display text-2xl font-bold tracking-tight text-slate-900">Trifhop</span><span class="rounded-full border border-indigo-200/60 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Admin</span></div>
-                        <p class="text-xs font-medium tracking-wide text-slate-500">Portal operasional marketplace thrift</p>
-                    </div>
-                </div>
-                <div class="max-w-xl">
-                    <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200/60 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>Operasional marketplace terlindungi</div>
-                    <h1 class="font-display mb-5 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">Kelola katalog thrift, pesanan, dan konsinyasi dalam satu portal.</h1>
-                    <p class="mb-10 text-sm leading-relaxed text-slate-600 sm:text-base">Pantau performa penjualan, tinjau pengajuan produk, dan pastikan setiap transaksi Trifhop berjalan dengan rapi.</p>
-                </div>
-                <div class="grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2">
+<body class="admin-body">
+    <main class="login-page">
+        <button type="button" class="login-theme-toggle" data-theme-toggle aria-label="Aktifkan mode terang" title="Aktifkan mode terang" aria-pressed="false">
+            <span class="material-symbols-outlined" data-theme-icon aria-hidden="true">light_mode</span>
+        </button>
+
+        <section class="login-hero" aria-label="Tentang portal admin Trifhop">
+            <a href="{{ route('admin.login') }}" class="login-brand">
+                <span class="brand-mark" aria-hidden="true">T</span>
+                <span>
+                    <span class="login-brand-name d-block">TRIFHOP</span>
+                    <span class="login-brand-sub d-block">ADMIN STUDIO</span>
+                </span>
+            </a>
+
+            <div class="login-hero-body">
+                <span class="login-pill"><span class="dot"></span> Portal operasional marketplace</span>
+                <h1>Kelola katalog thrift, pesanan, dan lelang dalam <span>satu studio.</span></h1>
+                <p class="login-hero-lede">Pantau performa penjualan, tinjau pengajuan produk dan lelang, serta pastikan setiap transaksi Trifhop berjalan rapi dari satu dasbor.</p>
+
+                <div class="login-feature-grid">
                     @foreach([
-                        ['icon' => 'inventory_2', 'title' => 'Katalog terpusat', 'text' => 'Kelola produk, stok, kategori, dan harga.'],
-                        ['icon' => 'verified_user', 'title' => 'Moderasi aman', 'text' => 'Tinjau produk konsinyasi sebelum tayang.'],
-                        ['icon' => 'shopping_bag', 'title' => 'Pesanan real-time', 'text' => 'Pantau transaksi dari pending hingga selesai.'],
-                        ['icon' => 'analytics', 'title' => 'Wawasan penjualan', 'text' => 'Gunakan laporan untuk keputusan bisnis.'],
+                        ['icon' => 'inventory_2', 'title' => 'Katalog terpusat', 'text' => 'Produk, stok, kategori, dan harga dalam satu kendali.'],
+                        ['icon' => 'verified_user', 'title' => 'Moderasi aman', 'text' => 'Tinjau produk dan lelang sebelum tayang.'],
+                        ['icon' => 'shopping_bag', 'title' => 'Pesanan terpantau', 'text' => 'Ikuti transaksi dari pending hingga selesai.'],
+                        ['icon' => 'analytics', 'title' => 'Wawasan penjualan', 'text' => 'Laporan siap pakai untuk keputusan bisnis.'],
                     ] as $feature)
-                        <div class="flex items-start gap-3.5 rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-                            <div class="rounded-lg bg-indigo-50 p-2 text-indigo-700"><span class="material-symbols-outlined text-xl">{{ $feature['icon'] }}</span></div>
-                            <div><h4 class="text-sm font-bold text-slate-900">{{ $feature['title'] }}</h4><p class="mt-0.5 text-xs text-slate-500">{{ $feature['text'] }}</p></div>
+                        <div class="login-feature">
+                            <span class="login-feature-icon"><span class="material-symbols-outlined">{{ $feature['icon'] }}</span></span>
+                            <div>
+                                <h2>{{ $feature['title'] }}</h2>
+                                <p>{{ $feature['text'] }}</p>
+                            </div>
                         </div>
                     @endforeach
                 </div>
             </div>
-            <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200/70 pt-6 text-xs font-medium text-slate-500"><span>&copy; {{ date('Y') }} Trifhop</span><span class="flex items-center gap-1"><span class="material-symbols-outlined text-sm">security</span> Akses admin aman</span></div>
+
+            <div class="login-hero-foot">
+                <span>&copy; {{ date('Y') }} Trifhop Admin Studio</span>
+                <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[14px] text-[#45dfa4]">security</span> Akses admin terlindungi</span>
+            </div>
         </section>
 
-        <section class="flex w-full items-center justify-center bg-white p-8 sm:p-12 lg:w-1/2 lg:p-16">
-            <div class="w-full max-w-md">
-                <div class="mb-8"><p class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Portal admin</p><h2 class="font-display text-3xl font-bold tracking-tight text-slate-900">Selamat datang kembali</h2><p class="mt-2 text-sm text-slate-500">Masuk untuk melanjutkan ke dasbor Trifhop.</p></div>
+        <section class="login-panel">
+            <div class="login-card">
+                <p class="login-eyebrow">Portal admin</p>
+                <h2>Selamat datang kembali</h2>
+                <p>Masuk untuk melanjutkan ke dasbor Trifhop.</p>
+
                 @if ($errors->any())
-                    <div class="mb-6 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"><span class="material-symbols-outlined text-lg">error</span><span>{{ $errors->first() }}</span></div>
+                    <div class="login-error" role="alert">
+                        <span class="material-symbols-outlined text-[17px]">error</span>
+                        <span>{{ $errors->first() }}</span>
+                    </div>
                 @endif
-                <form method="POST" action="{{ route('admin.login.post') }}" class="space-y-5">
+
+                {{-- Diisi saat redirect balik dari halaman Midtrans. --}}
+                @if (session('midtrans_return_url'))
+                    <div class="login-error" role="status" style="background:rgba(59,130,246,.12);color:#93c5fd;border-color:rgba(59,130,246,.35);">
+                        <span class="material-symbols-outlined text-[17px]">info</span>
+                        <span>Masuk untuk melanjutkan ke halaman pembayaran.</span>
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('admin.login.post') }}" class="login-form">
                     @csrf
-                    <div><label for="email" class="mb-2 block text-sm font-semibold text-slate-700">Email admin</label><div class="relative"><span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg text-slate-400">mail</span><input id="email" type="email" name="email" required value="{{ old('email') }}" placeholder="admin@trifhop.com" autocomplete="email" class="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-600/10"></div></div>
-                    <div><label for="passwordInput" class="mb-2 block text-sm font-semibold text-slate-700">Kata Sandi</label><div class="relative"><span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg text-slate-400">lock</span><input id="passwordInput" type="password" name="password" required placeholder="Masukkan kata sandi" autocomplete="current-password" class="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-12 text-sm focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-600/10"><button type="button" onclick="togglePassword()" class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50 hover:text-slate-700" id="togglePasswordButton" title="Tampilkan kata sandi" aria-label="Tampilkan kata sandi"><span id="toggleIcon" class="material-symbols-outlined text-lg">visibility</span></button></div></div>
-                    <div class="flex items-center justify-between"><label class="flex min-h-11 items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="remember" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"> Ingat saya</label><span class="text-xs text-slate-400">Akses terlindungi</span></div>
-                    <button type="submit" class="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-800"><span class="material-symbols-outlined text-lg">login</span> Masuk</button>
+                    <div class="login-field">
+                        <label for="email">Email admin</label>
+                        <div class="login-input-wrap">
+                            <span class="material-symbols-outlined">mail</span>
+                            <input id="email" type="email" name="email" required value="{{ old('email') }}" placeholder="admin@trifhop.com" autocomplete="email" class="login-input">
+                        </div>
+                    </div>
+                    <div class="login-field">
+                        <label for="passwordInput">Kata sandi</label>
+                        <div class="login-input-wrap">
+                            <span class="material-symbols-outlined">lock</span>
+                            <input id="passwordInput" type="password" name="password" required placeholder="Masukkan kata sandi" autocomplete="current-password" class="login-input" style="padding-right:45px">
+                            <button type="button" onclick="togglePassword()" class="login-eye" id="togglePasswordButton" title="Tampilkan kata sandi" aria-label="Tampilkan kata sandi">
+                                <span id="toggleIcon" class="material-symbols-outlined text-[17px]">visibility</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="login-row">
+                        <label class="login-remember"><input type="checkbox" name="remember" class="rounded border-slate-300"> Ingat saya</label>
+                        <span class="login-secure">Akses terlindungi</span>
+                    </div>
+                    <button type="submit" class="login-submit"><span class="material-symbols-outlined text-[18px]">login</span> Masuk ke studio</button>
                 </form>
-                <div class="mt-8 flex items-center justify-center gap-2 text-xs text-slate-400"><span class="material-symbols-outlined text-sm text-emerald-600">shield</span> Dilindungi autentikasi aman</div>
+
+                <div class="login-note"><span class="material-symbols-outlined">shield</span> Dilindungi autentikasi aman</div>
             </div>
         </section>
     </main>
+
     <script>
-        (() => {
-            const key = 'trifhop-admin-theme';
-            const root = document.documentElement;
-            const toggle = document.getElementById('login-theme-toggle');
-            const icon = document.getElementById('login-theme-icon');
-
-            function sync() {
-                const dark = root.classList.contains('dark');
-                toggle.setAttribute('aria-pressed', String(dark));
-                toggle.setAttribute('aria-label', dark ? 'Aktifkan tema terang' : 'Aktifkan tema gelap');
-                toggle.setAttribute('title', dark ? 'Aktifkan tema terang' : 'Aktifkan tema gelap');
-                icon.textContent = dark ? 'light_mode' : 'dark_mode';
-            }
-
-            toggle.addEventListener('click', () => {
-                const dark = !root.classList.contains('dark');
-                root.classList.toggle('dark', dark);
-                root.style.colorScheme = dark ? 'dark' : 'light';
-                try { localStorage.setItem(key, dark ? 'dark' : 'light'); } catch (error) {}
-                sync();
-            });
-            sync();
-        })();
-
         function togglePassword() {
             const input = document.getElementById('passwordInput');
             const icon = document.getElementById('toggleIcon');

@@ -1,6 +1,12 @@
 package com.example.trifhop.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
@@ -19,7 +25,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -29,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.trifhop.data.local.UserPreferences
+import com.example.trifhop.ui.components.StudioEyebrow
 import com.example.trifhop.ui.navigation.Screen
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.launch
@@ -38,7 +47,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     navController: NavController,
     userPreferences: UserPreferences,
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = true,
     onDarkThemeChange: (Boolean) -> Unit = {}
 ) {
     var showLogout by remember { mutableStateOf(false) }
@@ -52,18 +61,58 @@ fun SettingsScreen(
         }.getOrNull().orEmpty().ifBlank { "1.0" }
     }
 
+    val themeRotation by animateFloatAsState(
+        targetValue = if (darkTheme) 0f else 180f,
+        animationSpec = tween(380, easing = FastOutSlowInEasing),
+        label = "settings_theme_rotation"
+    )
+
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
-                title = { Text("Pengaturan", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 18.sp) },
-                navigationIcon = { IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Charcoal) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SoftNeutral)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(SurfaceWhite)
+                            .border(1.dp, CardBorder.copy(alpha = 0.8f), androidx.compose.foundation.shape.CircleShape)
+                            .clickable { navController.popBackStack() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = Charcoal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        StudioEyebrow("Konfigurasi", color = IndigoPrimary)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "Pengaturan",
+                            color = Charcoal,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp
+                        )
+                    }
+                }
+            }
         }
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Akun", color = Charcoal, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            item { SettingsSectionLabel("Akun") }
             item {
                 SettingsCard {
                     SettingsRow(Icons.Filled.Person, "Profil & Informasi Akun", "Lihat data akun dan aktivitasmu") {
@@ -75,7 +124,7 @@ fun SettingsScreen(
                     SettingsRow(Icons.Filled.Lock, "Lupa atau Ubah Kata Sandi", "Atur ulang kata sandi lewat kode OTP") { navController.navigate(Screen.ForgotPassword.route) }
                 }
             }
-            item { Text("Tampilan", color = Charcoal, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            item { SettingsSectionLabel("Tampilan") }
             item {
                 SettingsCard {
                     Row(
@@ -86,25 +135,47 @@ fun SettingsScreen(
                                 role = Role.Switch,
                                 onValueChange = onDarkThemeChange
                             )
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Filled.Settings, contentDescription = null, tint = IndigoPrimary, modifier = Modifier.size(22.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Settings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .graphicsLayer { rotationZ = themeRotation }
+                            )
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Mode Gelap", color = Charcoal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Tema antarmuka", color = Charcoal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                if (darkTheme) "Tema gelap aktif" else "Gunakan tema terang",
+                                if (darkTheme) "Obsidian · gelap" else "Studio · terang",
                                 color = MutedSlate,
                                 fontSize = 11.sp
                             )
                         }
-                        Switch(checked = darkTheme, onCheckedChange = null)
+                        Switch(
+                            checked = darkTheme,
+                            onCheckedChange = null,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
                     }
                 }
             }
-            item { Text("Informasi", color = Charcoal, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            item { SettingsSectionLabel("Informasi") }
             item {
                 SettingsCard {
                     SettingsRow(Icons.Filled.Help, "Bantuan & FAQ", "Panduan penggunaan aplikasi") { showFaq = true }
@@ -206,9 +277,23 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSectionLabel(text: String) {
+    StudioEyebrow(
+        text = text,
+        modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 1.dp),
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = SurfaceWhite, border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp), content = content)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = SurfaceWhite,
+        border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp), content = content)
     }
 }
 
@@ -221,9 +306,20 @@ private fun SettingsRow(
     showChevron: Boolean = true,
     onClick: () -> Unit
 ) {
-    Surface(onClick = onClick, color = Color.Transparent) {
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(14.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (tint == ErrorRed) ErrorRed.copy(alpha = 0.12f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = if (tint == ErrorRed) ErrorRed else Charcoal, fontSize = 13.sp, fontWeight = FontWeight.Bold)

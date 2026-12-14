@@ -8,21 +8,24 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Tests\Support\SolvesCaptcha;
 use Tests\TestCase;
 
 class RegistrationOtpTest extends TestCase
 {
     use RefreshDatabase;
+    use SolvesCaptcha;
 
     private function registerPayload(array $overrides = []): array
     {
         return array_merge([
             'name' => 'Budi Santoso',
             'email' => 'budi@example.com',
-            'password' => 'rahasia123',
+            'password' => 'Rahasia#123',
+            'password_confirmation' => 'Rahasia#123',
             'phone' => '08123456789',
             'address' => 'Jl. Contoh No. 1',
-        ], $overrides);
+        ], $this->captchaPayload(), $overrides);
     }
 
     public function test_registration_sends_otp_email_and_does_not_create_user_yet(): void

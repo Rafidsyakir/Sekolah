@@ -98,8 +98,22 @@
                 </a>
                 <a href="{{ route('admin.products.index') }}" class="sidebar-link flex items-center space-x-3 px-4 py-3.5 rounded-xl {{ request()->routeIs('admin.products.*') ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white' }}">
                     <i class="fas fa-box w-5 text-center"></i>
-                    <span class="font-medium">Inventory</span>
+                    <span class="font-medium">Katalog Produk</span>
                     @if(request()->routeIs('admin.products.*'))
+                        <i class="fas fa-chevron-right ml-auto text-xs"></i>
+                    @endif
+                </a>
+                <a href="{{ route('admin.product-moderation.index') }}" class="sidebar-link flex items-center space-x-3 px-4 py-3.5 rounded-xl {{ request()->routeIs('admin.product-moderation.*') ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white' }}">
+                    <i class="fas fa-shield-alt w-5 text-center"></i>
+                    <span class="font-medium">Moderasi Produk</span>
+                    @if(request()->routeIs('admin.product-moderation.*'))
+                        <i class="fas fa-chevron-right ml-auto text-xs"></i>
+                    @endif
+                </a>
+                <a href="{{ route('admin.auctions.index') }}" class="sidebar-link flex items-center space-x-3 px-4 py-3.5 rounded-xl {{ request()->routeIs('admin.auctions.*') ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white' }}">
+                    <i class="fas fa-gavel w-5 text-center"></i>
+                    <span class="font-medium">Lelang</span>
+                    @if(request()->routeIs('admin.auctions.*'))
                         <i class="fas fa-chevron-right ml-auto text-xs"></i>
                     @endif
                 </a>
@@ -121,6 +135,27 @@
                     <i class="fas fa-shopping-cart w-5 text-center"></i>
                     <span class="font-medium">Orders</span>
                     @if(request()->routeIs('admin.orders.*'))
+                        <i class="fas fa-chevron-right ml-auto text-xs"></i>
+                    @endif
+                </a>
+                <a href="{{ route('admin.shipping.index') }}" class="sidebar-link flex items-center space-x-3 px-4 py-3.5 rounded-xl {{ request()->routeIs('admin.shipping.*') ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white' }}">
+                    <i class="fas fa-truck w-5 text-center"></i>
+                    <span class="font-medium">Pengiriman</span>
+                    @if(request()->routeIs('admin.shipping.*'))
+                        <i class="fas fa-chevron-right ml-auto text-xs"></i>
+                    @endif
+                </a>
+                <a href="{{ route('admin.coupons.index') }}" class="sidebar-link flex items-center space-x-3 px-4 py-3.5 rounded-xl {{ request()->routeIs('admin.coupons.*') ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white' }}">
+                    <i class="fas fa-ticket-alt w-5 text-center"></i>
+                    <span class="font-medium">Kupon</span>
+                    @if(request()->routeIs('admin.coupons.*'))
+                        <i class="fas fa-chevron-right ml-auto text-xs"></i>
+                    @endif
+                </a>
+                <a href="{{ route('admin.points.index') }}" class="sidebar-link flex items-center space-x-3 px-4 py-3.5 rounded-xl {{ request()->routeIs('admin.points.*') ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white' }}">
+                    <i class="fas fa-coins w-5 text-center"></i>
+                    <span class="font-medium">Poin</span>
+                    @if(request()->routeIs('admin.points.*'))
                         <i class="fas fa-chevron-right ml-auto text-xs"></i>
                     @endif
                 </a>

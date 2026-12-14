@@ -8,9 +8,10 @@ use App\Models\Product;
 use App\Models\TransactionDetail;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 
 class SellerProductController extends Controller
 {
@@ -92,99 +93,35 @@ class SellerProductController extends Controller
      */
     public function store(Request $request)
     {
-        try {
-            $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'category_id' => 'required|integer|exists:categories,id',
-                'price' => 'required|numeric|min:1000',
-                'condition' => 'required|string|max:50',
-                'description' => 'nullable|string|max:5000',
-                'size' => 'nullable|string|max:50',
-                'brand' => 'nullable|string|max:100',
-                'color' => 'nullable|string|max:50',
-                'stock' => 'nullable|integer|min:1|max:100',
-                'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
-                'additional_images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
-                'variants' => 'nullable|string|max:1000',
-            ]);
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data produk belum lengkap atau tidak valid.',
-                'errors' => $e->errors(),
-            ], 422);
-        }
+        $validated = $this->validatePayload($request, true);
 
         try {
-            $imageName = null;
-            if ($request->hasFile('image')) {
-                $image = $request->file('image');
-                // Jaga-jaga jika klien mengirim beberapa part dengan nama 'image':
-                // PHP bisa mengembalikan array, ambil file pertama sebagai foto utama.
-                if (is_array($image)) {
-                    $image = reset($image);
-                }
-                $imageName = now()->format('YmdHis') . '_' . Str::random(10) . '.' . $image->getClientOriginalExtension();
-
-                $directory = public_path('images/products');
-                if (!is_dir($directory)) {
-                    mkdir($directory, 0755, true);
-                }
-
-                $image->move($directory, $imageName);
-            }
-
-            // Handle additional images
-            $additionalImageUrls = [];
-            if ($request->hasFile('additional_images')) {
-                foreach ($request->file('additional_images') as $index => $img) {
-                    $addImgName = now()->format('YmdHis') . '_' . Str::random(10) . '_' . $index . '.' . $img->getClientOriginalExtension();
-                    $img->move(public_path('images/products'), $addImgName);
-                    $additionalImageUrls[] = '/images/products/' . $addImgName;
-                }
-            }
+            $mainImage = $this->moveMainImage($request->file('image'));
+            $additionalImages = $this->moveAdditionalImages($request);
 
             $product = Product::create([
                 'user_id' => $request->user()->id,
                 'category_id' => $validated['category_id'],
                 'name' => $validated['name'],
-                'description' => $validated['description'] ?? '',
+                'description' => $validated['description'],
                 'price' => (int) round($validated['price']),
-                'stock' => (int) ($validated['stock'] ?? 1),
+                'stock' => (int) $validated['stock'],
+                'weight' => (int) $validated['weight'],
                 'reserved_stock' => 0,
                 'condition' => $validated['condition'],
                 'size' => $validated['size'] ?? null,
                 'color' => $validated['color'] ?? null,
                 'brand' => $validated['brand'] ?? null,
-                'image_url' => '/images/products/' . $imageName,
-                'additional_images' => $additionalImageUrls,
-                'status' => 'available',
+                'image_url' => $mainImage,
+                'additional_images' => $additionalImages,
+                'status' => (int) $validated['stock'] > 0 ? 'available' : 'sold_out',
                 'review_status' => 'pending_review',
+                'rejection_reason' => null,
                 'is_featured' => false,
                 'rating' => 0,
             ]);
 
-            // Varian opsional: bisa dikirim sebagai JSON array atau dipisah koma.
-            $variantLabels = [];
-            if (!empty($validated['variants'])) {
-                $decoded = json_decode($validated['variants'], true);
-                $labels = is_array($decoded) ? $decoded : explode(',', $validated['variants']);
-                foreach ($labels as $label) {
-                    if (!is_string($label)) {
-                        continue;
-                    }
-                    $clean = Str::limit(trim($label), 100, '');
-                    if ($clean !== '' && !in_array($clean, $variantLabels, true)) {
-                        $variantLabels[] = $clean;
-                    }
-                }
-                $variantLabels = array_slice($variantLabels, 0, 10);
-            }
-
-            foreach ($variantLabels as $label) {
-                $product->variants()->create(['label' => $label]);
-            }
-
+            $this->syncVariants($product, $validated['variants'] ?? null);
             $product->load(['category', 'seller', 'variants']);
 
             return response()->json([
@@ -203,6 +140,195 @@ class SellerProductController extends Controller
                 'message' => 'Produk gagal disimpan. Silakan coba lagi.',
                 'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
+        }
+    }
+
+    /**
+     * Kirim ulang produk yang ditolak setelah diperbaiki.
+     * POST /api/my-products/{product}/resubmit
+     */
+    public function resubmit(Request $request, Product $product)
+    {
+        if ((int) $product->user_id !== (int) $request->user()->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Produk ini bukan milik akun Anda.',
+            ], 403);
+        }
+
+        if ($product->review_status !== 'rejected') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya produk yang ditolak yang dapat dikirim ulang.',
+            ], 422);
+        }
+
+        $validated = $this->validatePayload($request, false);
+
+        try {
+            $updates = [
+                'category_id' => $validated['category_id'],
+                'name' => $validated['name'],
+                'description' => $validated['description'],
+                'price' => (int) round($validated['price']),
+                'stock' => (int) $validated['stock'],
+                'weight' => (int) $validated['weight'],
+                'condition' => $validated['condition'],
+                'size' => $validated['size'] ?? null,
+                'color' => $validated['color'] ?? null,
+                'brand' => $validated['brand'] ?? null,
+                'status' => (int) $validated['stock'] > 0 ? 'available' : 'sold_out',
+                'review_status' => 'pending_review',
+                'rejection_reason' => null,
+            ];
+
+            if ($request->hasFile('image')) {
+                $this->deleteProductImage($product->image_url);
+                $updates['image_url'] = $this->moveMainImage($request->file('image'));
+            }
+
+            if ($request->hasFile('additional_images')) {
+                foreach (($product->additional_images ?? []) as $oldImage) {
+                    $this->deleteProductImage($oldImage);
+                }
+                $updates['additional_images'] = $this->moveAdditionalImages($request);
+            }
+
+            $product->update($updates);
+
+            if ($request->exists('variants')) {
+                $product->variants()->delete();
+                $this->syncVariants($product, $validated['variants'] ?? null);
+            }
+
+            $product->load(['category', 'seller', 'variants']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Perbaikan produk terkirim. Menunggu moderasi ulang admin.',
+                'data' => new ProductResource($product->fresh(['category', 'seller', 'variants'])),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim ulang produk', [
+                'product_id' => $product->id,
+                'user_id' => $request->user()?->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Produk gagal dikirim ulang. Silakan coba lagi.',
+                'error' => config('app.debug') ? $e->getMessage() : null,
+            ], 500);
+        }
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private function validatePayload(Request $request, bool $imageRequired): array
+    {
+        return $request->validate([
+            'name' => 'required|string|min:3|max:255',
+            'category_id' => 'required|integer|exists:categories,id',
+            'price' => 'required|numeric|min:1000',
+            'condition' => ['required', 'string', Rule::in(['new', 'like_new', 'good', 'worn', 'used'])],
+            'description' => 'required|string|min:20|max:5000',
+            'size' => 'nullable|string|max:50',
+            'brand' => 'nullable|string|max:100',
+            'color' => 'nullable|string|max:50',
+            'stock' => 'required|integer|min:1|max:100',
+            'weight' => 'required|integer|min:100|max:50000',
+            'image' => [$imageRequired ? 'required' : 'nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+            'additional_images' => 'nullable|array|max:4',
+            'additional_images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'variants' => 'nullable|string|max:1000',
+        ], [
+            'condition.in' => 'Kondisi produk tidak valid.',
+            'description.required' => 'Deskripsi produk wajib diisi.',
+            'description.min' => 'Deskripsi minimal 20 karakter agar pembeli mendapat informasi jujur.',
+            'stock.required' => 'Stok wajib diisi minimal 1.',
+            'weight.required' => 'Berat produk wajib diisi (gram).',
+            'weight.min' => 'Berat minimal 100 gram.',
+            'additional_images.max' => 'Tambahan foto maksimal 4 file (total 5 foto).',
+        ]);
+    }
+
+    private function moveMainImage(?UploadedFile $image): string
+    {
+        if (!$image) {
+            throw new \RuntimeException('Foto utama wajib diunggah.');
+        }
+
+        $name = now()->format('YmdHis') . '_' . Str::random(10) . '.' . strtolower($image->getClientOriginalExtension());
+        $this->ensureProductDirectory();
+        $image->move(public_path('images/products'), $name);
+
+        return '/images/products/' . $name;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function moveAdditionalImages(Request $request): array
+    {
+        $urls = [];
+        $this->ensureProductDirectory();
+
+        foreach ((array) $request->file('additional_images', []) as $index => $image) {
+            if (!$image instanceof UploadedFile) {
+                continue;
+            }
+            $name = now()->format('YmdHis') . '_' . Str::random(10) . '_' . $index . '.' . strtolower($image->getClientOriginalExtension());
+            $image->move(public_path('images/products'), $name);
+            $urls[] = '/images/products/' . $name;
+        }
+
+        return $urls;
+    }
+
+    private function ensureProductDirectory(): void
+    {
+        $directory = public_path('images/products');
+        if (!is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+    }
+
+    private function deleteProductImage(?string $path): void
+    {
+        if (!$path || !str_starts_with($path, '/images/products/')) {
+            return;
+        }
+
+        $absolute = public_path(ltrim($path, '/'));
+        if (is_file($absolute)) {
+            @unlink($absolute);
+        }
+    }
+
+    private function syncVariants(Product $product, ?string $raw): void
+    {
+        if (!$raw) {
+            return;
+        }
+
+        $decoded = json_decode($raw, true);
+        $labels = is_array($decoded) ? $decoded : explode(',', $raw);
+        $clean = [];
+
+        foreach ($labels as $label) {
+            if (!is_string($label)) {
+                continue;
+            }
+            $value = Str::limit(trim($label), 100, '');
+            if ($value !== '' && !in_array($value, $clean, true)) {
+                $clean[] = $value;
+            }
+        }
+
+        foreach (array_slice($clean, 0, 10) as $label) {
+            $product->variants()->create(['label' => $label]);
         }
     }
 }

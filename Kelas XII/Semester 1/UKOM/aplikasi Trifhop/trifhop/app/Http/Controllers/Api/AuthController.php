@@ -14,7 +14,12 @@ use Illuminate\Validation\ValidationException;
 use App\Mail\RegistrationOtpMail;
 use App\Models\RegistrationOtp;
 use App\Mail\PasswordResetOtpMail;
+use App\Rules\PersonName;
+use App\Services\CaptchaService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
@@ -89,18 +94,36 @@ class AuthController extends Controller
     /**
      * Register new user (customer)
      */
-    public function register(Request $request)
+    public function register(Request $request, CaptchaService $captchaService)
     {
         try {
+            $request->merge([
+                'name' => trim((string) $request->input('name')),
+                'email' => strtolower(trim((string) $request->input('email'))),
+            ]);
+
+            $needsSlider = $captchaService->needsSlider();
+            $needsTurnstile = $captchaService->needsTurnstile();
+
             $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => 'required|string|email|max:255',
-                'password' => 'required|string|min:6',
+                'name' => ['required', 'string', 'min:2', 'max:255', new PersonName()],
+                'email' => ['required', 'string', 'email:rfc', 'regex:/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/', 'max:255', Rule::unique('users', 'email')],
+                'password' => [
+                    'required',
+                    'string',
+                    'confirmed',
+                    Password::min(8)->letters()->numbers()->symbols(),
+                ],
                 'phone' => 'nullable|string|max:20',
                 'address' => 'nullable|string',
                 'referral_code' => 'nullable|string|max:20',
-            ]);
-            $email = strtolower(trim($validated['email']));
+                'captcha_id' => ['required', 'uuid'],
+                'slider_ratio' => [$needsSlider ? 'required' : 'nullable', 'numeric', 'between:0,1'],
+                'turnstile_token' => [$needsTurnstile ? 'required' : 'nullable', 'string', 'max:4096'],
+            ], $this->authValidationMessages());
+
+            $captchaService->verifyRequest($request, $validated);
+            $email = $validated['email'];
 
             if (User::where('email', $email)->exists()) {
                 return response()->json([
@@ -287,20 +310,37 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         try {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+
             $validated = $request->validate([
-                'email' => 'required|email',
-                'password' => 'required',
-            ]);
+                'email' => ['required', 'string', 'email:rfc', 'regex:/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/', 'max:255'],
+                'password' => ['required', 'string'],
+            ], $this->authValidationMessages());
+
+            $throttleKey = 'login:' . sha1($validated['email'] . '|' . $request->ip());
+
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                $retryAfter = RateLimiter::availableIn($throttleKey);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Terlalu banyak percobaan login. Coba lagi dalam ' . $retryAfter . ' detik.',
+                    'retry_after' => $retryAfter,
+                ], 429, ['Retry-After' => (string) $retryAfter]);
+            }
 
             $user = User::where('email', $validated['email'])->first();
 
             if (!$user || !Hash::check($validated['password'], $user->password)) {
+                RateLimiter::hit($throttleKey, 60);
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Invalid credentials',
+                    'message' => 'Email atau kata sandi tidak sesuai.',
                 ], 401);
             }
 
+            RateLimiter::clear($throttleKey);
             $token = $user->createToken('auth_token')->plainTextToken;
 
             return response()->json([
@@ -330,12 +370,22 @@ class AuthController extends Controller
     /**
      * Kirim OTP untuk reset password.
      */
-    public function requestPasswordResetOtp(Request $request)
+    public function requestPasswordResetOtp(Request $request, CaptchaService $captchaService)
     {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+
+        $needsSlider = $captchaService->needsSlider();
+        $needsTurnstile = $captchaService->needsTurnstile();
+
         $validated = $request->validate([
-            'email' => 'required|email',
-        ]);
-        $email = strtolower(trim($validated['email']));
+            'email' => ['required', 'string', 'email:rfc', 'regex:/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/', 'max:255'],
+            'captcha_id' => ['required', 'uuid'],
+            'slider_ratio' => [$needsSlider ? 'required' : 'nullable', 'numeric', 'between:0,1'],
+            'turnstile_token' => [$needsTurnstile ? 'required' : 'nullable', 'string', 'max:4096'],
+        ], $this->authValidationMessages());
+
+        $captchaService->verifyRequest($request, $validated);
+        $email = $validated['email'];
         $user = User::where('email', $email)->first();
 
         if (!$user) {
@@ -431,11 +481,18 @@ class AuthController extends Controller
 
     public function resetPasswordWithOtp(Request $request)
     {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+
         $validated = $request->validate([
-            'email' => 'required|email',
+            'email' => ['required', 'string', 'email:rfc', 'regex:/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/', 'max:255'],
             'otp' => 'required|string|size:6',
-            'password' => 'required|string|min:6|confirmed',
-        ]);
+            'password' => [
+                'required',
+                'string',
+                'confirmed',
+                Password::min(8)->letters()->numbers()->symbols(),
+            ],
+        ], $this->authValidationMessages());
 
         $email = strtolower(trim($validated['email']));
         $record = DB::table('password_reset_tokens')->where('email', $email)->first();
@@ -516,6 +573,39 @@ class AuthController extends Controller
             'success' => true,
             'data' => $request->user(),
         ]);
+    }
+
+    /**
+     * Pesan validasi auth dalam Bahasa Indonesia agar konsisten dengan Android.
+     */
+    private function authValidationMessages(): array
+    {
+        return [
+            'name.required' => 'Nama wajib diisi.',
+            'name.min' => 'Nama minimal 2 karakter.',
+            'name.max' => 'Nama maksimal 255 karakter.',
+            'name.regex' => 'Nama hanya boleh berisi huruf, spasi, tanda hubung, dan apostrof.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.regex' => 'Format email tidak valid.',
+            'email.unique' => 'Email sudah terdaftar.',
+            'email.max' => 'Email maksimal 255 karakter.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.letters' => 'Kata sandi harus mengandung huruf.',
+            'password.numbers' => 'Kata sandi harus mengandung angka.',
+            'password.symbols' => 'Kata sandi harus mengandung simbol.',
+            'captcha_id.required' => 'Selesaikan captcha terlebih dahulu.',
+            'captcha_id.uuid' => 'Sesi captcha tidak valid. Muat ulang captcha.',
+            'slider_ratio.required' => 'Geser puzzle captcha terlebih dahulu.',
+            'slider_ratio.numeric' => 'Posisi puzzle captcha tidak valid.',
+            'slider_ratio.between' => 'Posisi puzzle captcha harus antara 0 dan 1.',
+            'turnstile_token.required' => 'Selesaikan verifikasi Turnstile terlebih dahulu.',
+            'turnstile_token.string' => 'Token Turnstile tidak valid.',
+            'turnstile_token.max' => 'Token Turnstile terlalu panjang.',
+            'slider_ratio.between' => 'Posisi puzzle captcha tidak valid.',
+        ];
     }
 
     /**

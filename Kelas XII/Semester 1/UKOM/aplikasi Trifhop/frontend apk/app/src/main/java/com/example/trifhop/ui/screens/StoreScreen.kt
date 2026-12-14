@@ -30,6 +30,7 @@ import com.example.trifhop.ui.components.PremiumProductCard
 import com.example.trifhop.ui.components.ShimmerLoadingBox
 import com.example.trifhop.ui.components.ShimmerProductCardItem
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -70,7 +71,7 @@ fun StoreScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
                     Text(
                         text = store?.seller?.name ?: "Toko Penjual",
@@ -194,6 +195,9 @@ fun StoreScreen(
                 }
 
                 else -> {
+                    val auctionProducts = data.products.filter { it.saleType == "auction" }
+                    val fixedProducts = data.products.filter { it.saleType != "auction" }
+
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize(),
@@ -237,17 +241,82 @@ fun StoreScreen(
                             }
                         }
 
-                        items(data.products) { product ->
-                            PremiumProductCard(
-                                product = product,
-                                isInWishlist = wishlistManager.isInWishlist(product.id),
-                                onWishlistToggle = { wishlistManager.toggleWishlist(product.id) },
-                                onClick = { navController.navigate(Screen.ProductDetail.createRoute(product.id)) }
-                            )
+                        if (auctionProducts.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                StoreSectionHeader(
+                                    title = "Sedang dilelang",
+                                    subtitle = "Pasang penawaran sebelum waktu lelang habis",
+                                    count = auctionProducts.size
+                                )
+                            }
+                            items(auctionProducts, key = { "auction-${it.id}" }) { product ->
+                                PremiumProductCard(
+                                    product = product,
+                                    isInWishlist = wishlistManager.isInWishlist(product.id),
+                                    onWishlistToggle = { wishlistManager.toggleWishlist(product.id) },
+                                    onClick = { navController.navigate(Screen.ProductDetail.createRoute(product.id)) }
+                                )
+                            }
+                        }
+
+                        if (fixedProducts.isNotEmpty()) {
+                            if (auctionProducts.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    StoreSectionHeader(
+                                        title = "Produk toko",
+                                        subtitle = "Bisa langsung dibeli",
+                                        count = fixedProducts.size
+                                    )
+                                }
+                            }
+                            items(fixedProducts, key = { "fixed-${it.id}" }) { product ->
+                                PremiumProductCard(
+                                    product = product,
+                                    isInWishlist = wishlistManager.isInWishlist(product.id),
+                                    onWishlistToggle = { wishlistManager.toggleWishlist(product.id) },
+                                    onClick = { navController.navigate(Screen.ProductDetail.createRoute(product.id)) }
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StoreSectionHeader(title: String, subtitle: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Charcoal,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = subtitle,
+                color = MutedSlate,
+                fontSize = 11.sp
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = TrifhopBlue.copy(alpha = 0.12f)
+        ) {
+            Text(
+                text = count.toString(),
+                color = TrifhopBlue,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
         }
     }
 }

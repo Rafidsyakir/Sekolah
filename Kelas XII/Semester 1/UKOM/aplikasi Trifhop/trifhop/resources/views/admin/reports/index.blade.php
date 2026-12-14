@@ -44,13 +44,13 @@
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         @foreach([
-            ['label' => 'Total pendapatan', 'value' => 'Rp ' . number_format($totalRevenue, 0, ',', '.'), 'icon' => 'payments', 'tone' => 'indigo', 'note' => 'Pesanan selesai'],
-            ['label' => 'Total pesanan', 'value' => number_format($totalOrders), 'icon' => 'shopping_bag', 'tone' => 'emerald', 'note' => 'Semua transaksi'],
-            ['label' => 'Rata-rata pesanan', 'value' => 'Rp ' . number_format($averageOrder, 0, ',', '.'), 'icon' => 'trending_up', 'tone' => 'violet', 'note' => 'Per pesanan selesai'],
-            ['label' => 'Produk terjual', 'value' => number_format($productsSold), 'icon' => 'inventory_2', 'tone' => 'amber', 'note' => 'Item dari pesanan selesai'],
+            ['label' => 'Total pendapatan', 'value' => 'Rp ' . number_format($totalRevenue, 0, ',', '.'), 'icon' => 'payments', 'classes' => 'bg-indigo-50 text-indigo-700', 'note' => 'Pesanan selesai'],
+            ['label' => 'Total pesanan', 'value' => number_format($totalOrders), 'icon' => 'shopping_bag', 'classes' => 'bg-emerald-50 text-emerald-700', 'note' => 'Semua transaksi'],
+            ['label' => 'Rata-rata pesanan', 'value' => 'Rp ' . number_format($averageOrder, 0, ',', '.'), 'icon' => 'trending_up', 'classes' => 'bg-violet-50 text-violet-700', 'note' => 'Per pesanan selesai'],
+            ['label' => 'Produk terjual', 'value' => number_format($productsSold), 'icon' => 'inventory_2', 'classes' => 'bg-amber-50 text-amber-700', 'note' => 'Item dari pesanan selesai'],
         ] as $metric)
             <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm lg:p-5">
-                <div class="flex items-start justify-between"><span class="flex h-10 w-10 items-center justify-center rounded-lg bg-{{ $metric['tone'] }}-50 text-{{ $metric['tone'] }}-700"><span class="material-symbols-outlined">{{ $metric['icon'] }}</span></span></div>
+                <div class="flex items-start justify-between"><span class="flex h-10 w-10 items-center justify-center rounded-lg {{ $metric['classes'] }}"><span class="material-symbols-outlined">{{ $metric['icon'] }}</span></span></div>
                 <p class="mt-4 text-xs font-semibold text-slate-500">{{ $metric['label'] }}</p>
                 <p class="mt-1 truncate text-lg font-bold tracking-tight text-slate-900 lg:text-xl">{{ $metric['value'] }}</p>
                 <p class="mt-2 text-[11px] text-slate-400">{{ $metric['note'] }}</p>
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
             line: dark ? '#a5b4fc' : '#4338ca',
             fill: dark ? 'rgba(165,180,252,.12)' : 'rgba(67,56,202,.10)',
             grid: dark ? '#1e293b' : '#eef2ff',
-            tick: dark ? '#cbd5e1' : '#64748b',
+            tick: dark ? '#a9bdd2' : '#64748b',
             border: dark ? '#0f172a' : '#ffffff',
             legend: dark ? '#e2e8f0' : '#475569',
             palette: dark

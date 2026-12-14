@@ -27,10 +27,10 @@ class OrderController extends Controller
         $totalOrders = Transaction::count();
         $pendingOrders = Transaction::where('status', 'pending')->count();
         $processingOrders = Transaction::whereIn('status', ['packed', 'sent'])->count();
-        $completedOrders = Transaction::where('status', 'finished')->count();
+        $completedOrders = Transaction::where('status', 'finished')->paid()->count();
         $cancelledOrders = Transaction::where('status', 'cancelled')->count();
         // Pendapatan hanya dari pesanan selesai, bukan seluruh nilai pesanan.
-        $totalRevenue = Transaction::where('status', 'finished')->sum('total_price');
+        $totalRevenue = Transaction::where('status', 'finished')->paid()->sum('total_price');
 
         return view('admin.orders.index', compact(
             'orders',
@@ -130,14 +130,23 @@ class OrderController extends Controller
             'status' => 'required|in:pending,packed,sent,finished',
         ]);
 
-        DB::transaction(function () use ($order, $validated): void {
-            if ($validated['status'] === 'finished') {
-                app(OrderCompletionService::class)->complete($order);
-                return;
-            }
+        $paid = in_array(strtolower((string) $order->payment_status), ['paid', 'settlement', 'capture', 'success', 'settled'], true);
+        if (!$paid && in_array($validated['status'], ['packed', 'sent'], true)) {
+            return back()->with('error', 'Pesanan belum dibayar. Status hanya bisa diubah ke pending atau dibatalkan.');
+        }
 
-            $order->updateStatus($validated['status']);
-        });
+        try {
+            DB::transaction(function () use ($order, $validated): void {
+                if ($validated['status'] === 'finished') {
+                    app(OrderCompletionService::class)->complete($order);
+                    return;
+                }
+
+                $order->updateStatus($validated['status']);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('admin.orders.show', $id)
             ->with('success', 'Status pesanan berhasil diperbarui.');

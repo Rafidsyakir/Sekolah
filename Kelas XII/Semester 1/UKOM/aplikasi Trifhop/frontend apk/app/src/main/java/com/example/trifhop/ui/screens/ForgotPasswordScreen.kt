@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,13 +25,19 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.trifhop.data.model.ForgotPasswordRequest
 import com.example.trifhop.data.model.ResetPasswordRequest
 import com.example.trifhop.data.network.RetrofitClient
+import com.example.trifhop.ui.components.SliderPuzzleCaptchaCard
 import com.example.trifhop.ui.components.TrifhopPrimaryButton
 import com.example.trifhop.ui.components.TrifhopTextField
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
+import com.example.trifhop.utils.ApiErrorParser
+import com.example.trifhop.utils.AuthInputValidator
+import com.example.trifhop.viewmodel.CaptchaViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -49,6 +56,13 @@ fun ForgotPasswordScreen(navController: NavController) {
     var resendCooldown by remember { mutableStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var passwordConfirmationError by remember { mutableStateOf<String?>(null) }
+    var captchaSlider by rememberSaveable { mutableStateOf(0f) }
+    var turnstileToken by remember { mutableStateOf<String?>(null) }
+    val captchaViewModel: CaptchaViewModel = viewModel()
+    val captchaState by captchaViewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(resendCooldown) {
@@ -61,7 +75,7 @@ fun ForgotPasswordScreen(navController: NavController) {
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = { Text("Lupa Kata Sandi", fontWeight = FontWeight.Bold, color = Charcoal) },
                 navigationIcon = {
                     IconButton(onClick = {
@@ -120,33 +134,88 @@ fun ForgotPasswordScreen(navController: NavController) {
                     if (step == 1) {
                         TrifhopTextField(
                             value = email,
-                            onValueChange = { email = it.trim(); errorMessage = null; successMessage = null },
+                            onValueChange = { email = it.trim(); emailError = null; errorMessage = null; successMessage = null },
                             label = "Email",
                             placeholder = "nama@email.com",
                             leadingIcon = Icons.Filled.Email,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            isError = emailError != null,
+                            supportingText = emailError
+                        )
+
+                        SliderPuzzleCaptchaCard(
+                            state = captchaState,
+                            sliderRatio = captchaSlider,
+                            onSliderChange = { captchaSlider = it; errorMessage = null },
+                            onRefresh = {
+                                captchaViewModel.refresh()
+                                captchaSlider = 0f
+                                turnstileToken = null
+                            },
+                            turnstileToken = turnstileToken,
+                            onTurnstileToken = { turnstileToken = it; errorMessage = null },
+                            onTurnstileError = { turnstileToken = null; errorMessage = it },
+                            onTurnstileExpired = {
+                                turnstileToken = null
+                                errorMessage = "Verifikasi Turnstile kedaluwarsa. Selesaikan ulang."
+                            }
                         )
 
                         TrifhopPrimaryButton(
                             text = "Kirim Kode OTP",
                             loading = isLoading,
                             onClick = {
-                                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                                    errorMessage = "Masukkan alamat email yang valid."
+                                emailError = AuthInputValidator.emailError(email)
+                                errorMessage = null
+                                if (emailError != null) return@TrifhopPrimaryButton
+
+                                val challenge = captchaState.challenge
+                                if (challenge == null || captchaState.isLoading) {
+                                    errorMessage = "Captcha belum siap. Tunggu sebentar atau muat ulang."
+                                    if (!captchaState.isLoading) captchaViewModel.refresh()
                                     return@TrifhopPrimaryButton
                                 }
+                                if (challenge.requiresTurnstile && turnstileToken.isNullOrBlank()) {
+                                    errorMessage = "Selesaikan verifikasi Turnstile terlebih dahulu."
+                                    return@TrifhopPrimaryButton
+                                }
+                                if (challenge.requiresSlider && captchaSlider <= 0.02f) {
+                                    errorMessage = "Geser slider sampai potongan masuk ke celah captcha."
+                                    return@TrifhopPrimaryButton
+                                }
+
                                 scope.launch {
                                     isLoading = true
-                                    errorMessage = null
                                     try {
-                                        val response = RetrofitClient.apiService.requestPasswordReset(ForgotPasswordRequest(email))
+                                        val response = RetrofitClient.apiService.requestPasswordReset(
+                                            ForgotPasswordRequest(
+                                                email = email,
+                                                captchaId = challenge.captchaId,
+                                                sliderRatio = if (challenge.requiresSlider) captchaSlider else null,
+                                                turnstileToken = turnstileToken
+                                            )
+                                        )
                                         val body = response.body()
                                         if (response.isSuccessful && body?.success == true) {
                                             resendCooldown = body.data?.resendCooldownSeconds ?: 60
                                             step = 2
                                             successMessage = body.message ?: "Kode OTP telah dikirim."
                                         } else {
-                                            errorMessage = body?.message ?: "Gagal mengirim kode OTP."
+                                            if (response.isSuccessful) {
+                                                errorMessage = body?.message ?: "Gagal mengirim kode OTP."
+                                            } else {
+                                                val parsed = ApiErrorParser.parse(response, "Gagal mengirim kode OTP.")
+                                                emailError = parsed.fieldErrors["email"]
+                                                if (parsed.fieldErrors.containsKey("captcha_id") ||
+                                                    parsed.fieldErrors.containsKey("slider_ratio") ||
+                                                    parsed.fieldErrors.containsKey("turnstile_token")
+                                                ) {
+                                                    captchaViewModel.refresh()
+                                                    captchaSlider = 0f
+                                                    turnstileToken = null
+                                                }
+                                                errorMessage = parsed.message
+                                            }
                                         }
                                     } catch (e: Exception) {
                                         errorMessage = "Tidak dapat terhubung ke server: ${e.localizedMessage}"
@@ -177,10 +246,12 @@ fun ForgotPasswordScreen(navController: NavController) {
 
                         TrifhopTextField(
                             value = password,
-                            onValueChange = { password = it; errorMessage = null },
+                            onValueChange = { password = it; passwordError = null; errorMessage = null },
                             label = "Kata Sandi Baru",
-                            placeholder = "Minimal 6 karakter",
+                            placeholder = "Min. 8 karakter",
                             leadingIcon = Icons.Filled.Lock,
+                            isError = passwordError != null,
+                            supportingText = passwordError ?: "Gunakan huruf, angka, dan simbol.",
                             trailingIcon = {
                                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                     Icon(if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, contentDescription = if (passwordVisible) "Sembunyikan kata sandi" else "Tampilkan kata sandi")
@@ -192,10 +263,12 @@ fun ForgotPasswordScreen(navController: NavController) {
 
                         TrifhopTextField(
                             value = passwordConfirmation,
-                            onValueChange = { passwordConfirmation = it; errorMessage = null },
+                            onValueChange = { passwordConfirmation = it; passwordConfirmationError = null; errorMessage = null },
                             label = "Konfirmasi Kata Sandi Baru",
                             placeholder = "Ulangi kata sandi baru",
                             leadingIcon = Icons.Filled.Lock,
+                            isError = passwordConfirmationError != null,
+                            supportingText = passwordConfirmationError,
                             trailingIcon = {
                                 IconButton(onClick = { confirmationVisible = !confirmationVisible }) {
                                     Icon(if (confirmationVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, contentDescription = if (confirmationVisible) "Sembunyikan konfirmasi kata sandi" else "Tampilkan konfirmasi kata sandi")
@@ -208,15 +281,22 @@ fun ForgotPasswordScreen(navController: NavController) {
                         TrifhopPrimaryButton(
                             text = "Simpan Kata Sandi Baru",
                             loading = isLoading,
-                            enabled = otp.length == 6 && password.length >= 6,
+                            enabled = otp.length == 6 && password.length >= 8,
                             onClick = {
-                                if (password != passwordConfirmation) {
-                                    errorMessage = "Konfirmasi kata sandi tidak cocok."
+                                passwordError = AuthInputValidator.passwordError(password)
+                                passwordConfirmationError = if (password != passwordConfirmation) {
+                                    "Konfirmasi kata sandi tidak cocok."
+                                } else {
+                                    null
+                                }
+                                errorMessage = null
+
+                                if (passwordError != null || passwordConfirmationError != null) {
                                     return@TrifhopPrimaryButton
                                 }
+
                                 scope.launch {
                                     isLoading = true
-                                    errorMessage = null
                                     try {
                                         val response = RetrofitClient.apiService.resetPasswordWithOtp(
                                             ResetPasswordRequest(email, otp, password, passwordConfirmation)
@@ -228,7 +308,14 @@ fun ForgotPasswordScreen(navController: NavController) {
                                                 popUpTo("forgot_password") { inclusive = true }
                                             }
                                         } else {
-                                            errorMessage = body?.message ?: "Gagal memperbarui kata sandi."
+                                            if (response.isSuccessful) {
+                                                errorMessage = body?.message ?: "Gagal memperbarui kata sandi."
+                                            } else {
+                                                val parsed = ApiErrorParser.parse(response, "Gagal memperbarui kata sandi.")
+                                                passwordError = parsed.fieldErrors["password"]
+                                                passwordConfirmationError = parsed.fieldErrors["password_confirmation"]
+                                                errorMessage = parsed.message
+                                            }
                                         }
                                     } catch (e: Exception) {
                                         errorMessage = "Tidak dapat terhubung ke server: ${e.localizedMessage}"

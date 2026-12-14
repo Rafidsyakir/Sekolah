@@ -1,13 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', 'Tambah Produk')
+@section('title', 'Tambah Produk Jual')
 
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6">
     <div>
         <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Inventaris</p>
-        <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Tambah Produk</h1>
-        <p class="mt-2 text-sm text-slate-500">Tambahkan barang baru ke katalog marketplace.</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Tambah Produk Jual</h1>
+        <p class="mt-2 text-sm text-slate-500">Tambahkan barang baru untuk dijual langsung ke katalog. Pengajuan lelang dikelola melalui menu Perlelangan.</p>
     </div>
 
     @if($errors->any())
@@ -71,13 +71,36 @@
                     </div>
                     <div>
                         <label for="condition" class="mb-2 block text-sm font-semibold text-slate-700">Kondisi</label>
-                        <input id="condition" type="text" name="condition" value="{{ old('condition', 'Seperti Baru') }}" placeholder="Contoh: Seperti Baru"
+                        <input id="condition" type="text" name="condition" value="{{ old('condition', 'Seperti Baru') }}" placeholder="Baru / Seperti Baru / Bekas"
                                class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900">
                     </div>
                     <div>
-                        <label for="size" class="mb-2 block text-sm font-semibold text-slate-700">Ukuran</label>
-                        <input id="size" type="text" name="size" value="{{ old('size') }}" placeholder="M / L / XL"
+                        <label for="size" class="mb-2 block text-sm font-semibold text-slate-700">Ukuran / Dimensi</label>
+                        <input id="size" type="text" name="size" list="sizeOptions" value="{{ old('size') }}" placeholder="M, 42, 128 GB, 30x40 cm"
                                class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900">
+                        <datalist id="sizeOptions">
+                            <option value="S"></option><option value="M"></option><option value="L"></option><option value="XL"></option><option value="XXL"></option><option value="All Size"></option>
+                            <option value="36"></option><option value="38"></option><option value="40"></option><option value="42"></option><option value="44"></option>
+                            <option value="64 GB"></option><option value="128 GB"></option><option value="256 GB"></option><option value="512 GB"></option>
+                            <option value="14 inci"></option><option value="15 inci"></option><option value="A4"></option><option value="A5"></option>
+                            <option value="Kecil"></option><option value="Sedang"></option><option value="Besar"></option>
+                        </datalist>
+                        <p class="mt-1.5 text-xs leading-relaxed text-slate-500">Bebas untuk semua kategori. Boleh dikosongkan jika barang tidak punya ukuran.</p>
+                    </div>
+                </div>
+
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label for="brand" class="mb-2 block text-sm font-semibold text-slate-700">Merek / Model</label>
+                        <input id="brand" type="text" name="brand" value="{{ old('brand') }}" placeholder="Contoh: Uniqlo, Samsung, atau merek lokal"
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900">
+                        @error('brand')<p class="mt-1 text-xs font-medium text-rose-700">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="color" class="mb-2 block text-sm font-semibold text-slate-700">Warna</label>
+                        <input id="color" type="text" name="color" value="{{ old('color') }}" placeholder="Contoh: Hitam, Biru, atau warna lain"
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900">
+                        @error('color')<p class="mt-1 text-xs font-medium text-rose-700">{{ $message }}</p>@enderror
                     </div>
                 </div>
             </div>

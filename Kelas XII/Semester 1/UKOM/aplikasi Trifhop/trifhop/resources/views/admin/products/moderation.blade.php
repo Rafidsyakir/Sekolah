@@ -24,14 +24,14 @@
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         @foreach([
-            ['label' => 'Menunggu tinjauan', 'value' => $stats['pending_review'], 'icon' => 'pending_actions', 'tone' => 'amber', 'hint' => 'Perlu ditinjau', 'hintTone' => 'bg-amber-50 text-amber-700'],
-            ['label' => 'Disetujui', 'value' => $stats['approved'], 'icon' => 'verified', 'tone' => 'emerald', 'hint' => 'Tampil di katalog', 'hintTone' => 'bg-emerald-50 text-emerald-700'],
-            ['label' => 'Ditolak', 'value' => $stats['rejected'], 'icon' => 'block', 'tone' => 'rose', 'hint' => 'Tidak tampil', 'hintTone' => 'bg-rose-50 text-rose-700'],
-            ['label' => 'Semua produk', 'value' => $stats['all'], 'icon' => 'inventory_2', 'tone' => 'indigo', 'hint' => 'Total', 'hintTone' => 'bg-slate-100 text-slate-600'],
+            ['label' => 'Menunggu tinjauan', 'value' => $stats['pending_review'], 'icon' => 'pending_actions', 'classes' => 'bg-amber-50 text-amber-700', 'hint' => 'Perlu ditinjau', 'hintTone' => 'bg-amber-50 text-amber-700'],
+            ['label' => 'Disetujui', 'value' => $stats['approved'], 'icon' => 'verified', 'classes' => 'bg-emerald-50 text-emerald-700', 'hint' => 'Tampil di katalog', 'hintTone' => 'bg-emerald-50 text-emerald-700'],
+            ['label' => 'Ditolak', 'value' => $stats['rejected'], 'icon' => 'block', 'classes' => 'bg-rose-50 text-rose-700', 'hint' => 'Tidak tampil', 'hintTone' => 'bg-rose-50 text-rose-700'],
+            ['label' => 'Semua produk', 'value' => $stats['all'], 'icon' => 'inventory_2', 'classes' => 'bg-indigo-50 text-indigo-700', 'hint' => 'Total', 'hintTone' => 'bg-slate-100 text-slate-600'],
         ] as $card)
             <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
                 <div class="flex items-start justify-between gap-3">
-                    <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-{{ $card['tone'] }}-50 text-{{ $card['tone'] }}-700">
+                    <span class="flex h-10 w-10 items-center justify-center rounded-lg {{ $card['classes'] }}">
                         <span class="material-symbols-outlined" aria-hidden="true">{{ $card['icon'] }}</span>
                     </span>
                     <span class="hidden rounded-full px-2 py-1 text-[10px] font-bold sm:inline {{ $card['hintTone'] }}">{{ $card['hint'] }}</span>
@@ -51,7 +51,7 @@
         ] as $key => $label)
             <a href="{{ route('admin.product-moderation.index', ['status' => $key, 'search' => $search]) }}"
                @if($status === $key) aria-current="page" @endif
-               class="{{ $status === $key ? 'border-indigo-700 bg-indigo-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:text-indigo-700' }} flex h-11 shrink-0 items-center rounded-lg border px-4 text-xs font-bold transition">
+               class="{{ $status === $key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:text-indigo-700' }} flex h-11 shrink-0 items-center rounded-lg border px-4 text-xs font-bold transition">
                 {{ $label }}
                 @if($key !== 'all')
                     <span class="ml-2 rounded-full px-1.5 py-0.5 text-[10px] {{ $status === $key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' }}">{{ $stats[$key] }}</span>
@@ -222,7 +222,7 @@
         <div class="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-4">
             <button type="button" data-moderation-close class="inline-flex min-h-11 items-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
             <button id="moderation-submit" type="submit" class="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-bold text-white shadow-sm">
-                <span id="moderation-spinner" class="material-symbols-outlined hidden animate-spin text-base" aria-hidden="true">progress_activity</span>
+                <span id="moderation-spinner" class="material-symbols-outlined animate-spin text-base" style="display: none" aria-hidden="true">progress_activity</span>
                 <span id="moderation-submit-label">Ya, setujui</span>
             </button>
         </div>
@@ -299,14 +299,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         submit.disabled = true;
         submit.classList.add('opacity-70');
-        spinner.classList.remove('hidden');
+        spinner.style.display = 'inline-block';
         submitLabel.textContent = 'Memproses...';
     });
 
     dialog.addEventListener('close', () => {
         submit.disabled = false;
         submit.classList.remove('opacity-70');
-        spinner.classList.add('hidden');
+        spinner.style.display = 'none';
     });
 });
 </script>

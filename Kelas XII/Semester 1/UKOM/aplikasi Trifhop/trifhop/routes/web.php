@@ -8,10 +8,13 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\ShippingController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ProductModerationController;
+use App\Http\Controllers\Admin\AuctionController as AdminAuctionController;
+use App\Http\Controllers\Admin\PointController;
 
 /*
 |--------------------------------------------------------------------------
@@ -21,7 +24,7 @@ use App\Http\Controllers\Admin\ProductModerationController;
 
 // Admin Login Routes
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('admin.login');
-Route::get('/login', [AuthController::class, 'showLoginForm'])->name('admin.login.form');
+Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::get('/admin/login', [AuthController::class, 'showLoginForm'])->name('admin.login.alias');
 Route::post('/login', [AuthController::class, 'login'])->name('admin.login.post')->middleware('throttle:10,1');
 
@@ -47,6 +50,15 @@ Route::middleware(['admin'])->prefix('admin')->group(function () {
     Route::post('/product-moderation/{product}/approve', [ProductModerationController::class, 'approve'])->name('admin.product-moderation.approve');
     Route::post('/product-moderation/{product}/reject', [ProductModerationController::class, 'reject'])->name('admin.product-moderation.reject');
 
+    // Auctions Management
+    Route::get('/auctions', [AdminAuctionController::class, 'index'])->name('admin.auctions.index');
+    Route::get('/auctions/{auction}', [AdminAuctionController::class, 'show'])->name('admin.auctions.show');
+    Route::post('/auctions/{auction}/approve', [AdminAuctionController::class, 'approve'])->name('admin.auctions.approve');
+    Route::post('/auctions/{auction}/reject', [AdminAuctionController::class, 'reject'])->name('admin.auctions.reject');
+    Route::post('/auctions/{auction}/close', [AdminAuctionController::class, 'close'])->name('admin.auctions.close');
+    Route::post('/auctions/{auction}/cancel', [AdminAuctionController::class, 'cancel'])->name('admin.auctions.cancel');
+    Route::post('/auctions/{auction}/relist', [AdminAuctionController::class, 'relist'])->name('admin.auctions.relist');
+
     // Categories Management
     Route::get('/categories', [CategoryController::class, 'index'])->name('admin.categories.index');
     Route::get('/categories/create', [CategoryController::class, 'create'])->name('admin.categories.create');
@@ -66,13 +78,20 @@ Route::middleware(['admin'])->prefix('admin')->group(function () {
     Route::get('/customers', [CustomerController::class, 'index'])->name('admin.customers.index');
     Route::get('/customers/{id}', [CustomerController::class, 'show'])->name('admin.customers.show');
 
+    // Pengiriman / Lacak Pesanan
+    Route::get('/shipping', [ShippingController::class, 'index'])->name('admin.shipping.index');
+
     // Orders Management
     Route::get('/orders', [OrderController::class, 'index'])->name('admin.orders.index');
     Route::get('/orders/export', [OrderController::class, 'export'])->name('admin.orders.export');
     Route::get('/orders/{id}', [OrderController::class, 'show'])->name('admin.orders.show');
     Route::match(['POST', 'PATCH'], '/orders/{id}/update-status', [OrderController::class, 'updateStatus'])->name('admin.orders.update-status');
+    Route::post('/orders/{order}/shipping', [ShippingController::class, 'update'])->name('admin.orders.shipping');
     Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel'])->name('admin.orders.cancel');
     Route::post('/orders/{id}/mark-refunded', [OrderController::class, 'markRefunded'])->name('admin.orders.mark-refunded');
+
+    // Points
+    Route::get('/points', [PointController::class, 'index'])->name('admin.points.index');
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('admin.reports.index');

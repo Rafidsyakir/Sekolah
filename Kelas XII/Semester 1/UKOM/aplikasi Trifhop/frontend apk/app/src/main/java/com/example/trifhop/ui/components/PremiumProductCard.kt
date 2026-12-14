@@ -2,6 +2,7 @@ package com.example.trifhop.ui.components
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,17 +53,8 @@ fun PremiumProductCard(
     showQuickAdd: Boolean = false,
     onQuickAddClick: () -> Unit = {}
 ) {
-    // Animation States
-    var isPressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "card_scale"
-    )
-    
+    val interaction = remember { MutableInteractionSource() }
+
     // Price Formatter
     val priceFormatter = remember {
         NumberFormat.getNumberInstance(Locale("id", "ID")).apply {
@@ -71,16 +63,20 @@ fun PremiumProductCard(
         }
     }
     
+    // Produk lelang punya penanda dan harga penawaran, bukan harga jual langsung.
+    val isAuction = product.saleType == "auction"
+
     // Stock Status
     val stockStatus = when {
         product.stock == 0 -> "Habis"
+        isAuction -> "1 barang"
         product.stock <= 5 -> "Tersisa ${product.stock}"
         else -> "Stok ${product.stock}"
     }
     
     val stockColor = when {
         product.stock == 0 -> ErrorRed
-        product.stock <= 5 -> Color(0xFFB45309)
+        product.stock <= 5 -> Color(0xFF9A6700)
         else -> SuccessGreen
     }
     // Badge stok kuning-gelap butuh teks putih tetap; badge sold-out tetap adaptif.
@@ -88,20 +84,18 @@ fun PremiumProductCard(
 
     Card(
         modifier = modifier
-            .scale(scale)
             .fillMaxWidth()
+            .pressScale(interaction, pressedScale = 0.975f)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                isPressed = true
-                onClick()
-            }
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .shadow(
-                elevation = if (isPressed) 2.dp else 4.dp,
+                elevation = 3.dp,
                 shape = MaterialTheme.shapes.large,
-                ambientColor = TrifhopBlue.copy(alpha = 0.1f),
-                spotColor = TrifhopBlue.copy(alpha = 0.1f)
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
             ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
@@ -213,6 +207,38 @@ fun PremiumProductCard(
                         color = getConditionTextColor(product.condition)
                     )
                 }
+
+                // ═══════════════ BOTTOM RIGHT: AUCTION BADGE ═══════════════
+                if (isAuction) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = TrifhopBlue,
+                        shadowElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Gavel,
+                                contentDescription = null,
+                                tint = SurfaceWhite,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Lelang",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = SurfaceWhite
+                            )
+                        }
+                    }
+                }
                 
                 // ═══════════════ BOTTOM LEFT: STOCK BADGE ═══════════════
                 if (product.stock <= 5) {
@@ -267,7 +293,7 @@ fun PremiumProductCard(
 
                 // Category
                 Text(
-                    text = product.category?.name ?: "Tanpa Kategori",
+                    text = if (isAuction) "Lelang • ${product.category?.name ?: "Tanpa Kategori"}" else (product.category?.name ?: "Tanpa Kategori"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -284,14 +310,14 @@ fun PremiumProductCard(
                 ) {
                     // Price
                     Text(
-                        text = "Rp ${priceFormatter.format(product.price.toLong())}",
+                        text = if (isAuction) "Bid Rp ${priceFormatter.format(product.price.toLong())}" else "Rp ${priceFormatter.format(product.price.toLong())}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = TrifhopBlue
                     )
                     
                     // Quick Add Button
-                    if (showQuickAdd && product.stock > 0) {
+                    if (showQuickAdd && product.stock > 0 && !isAuction) {
                         Surface(
                             onClick = onQuickAddClick,
                             shape = CircleShape,
@@ -313,12 +339,7 @@ fun PremiumProductCard(
             }
         }
     }
-    
-    // Reset press state
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(150)
-        isPressed = false
-    }
+
 }
 
 /**
@@ -326,10 +347,10 @@ fun PremiumProductCard(
  */
 private fun getConditionBadgeColor(condition: String): Color {
     return when (condition.lowercase().replace('-', '_').replace(' ', '_')) {
-        "new", "brand_new" -> Color(0xFF047857)
-        "like_new", "excellent" -> Color(0xFF1D4ED8)
-        "good", "good_condition", "very_good" -> Color(0xFF0F766E)
-        "worn", "fair", "used" -> Color(0xFFB45309)
+        "new", "brand_new" -> Color(0xFF0F7A5A)
+        "like_new", "excellent" -> Color(0xFF6D4AFF)
+        "good", "good_condition", "very_good" -> Color(0xFF0E7490)
+        "worn", "fair", "used" -> Color(0xFF9A6700)
         else -> Color(0xFF475569)
     }
 }

@@ -2,8 +2,12 @@ package com.example.trifhop.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -11,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +31,7 @@ import com.example.trifhop.data.local.UserPreferences
 import com.example.trifhop.ui.navigation.Screen
 import com.example.trifhop.ui.components.PremiumProductCard
 import com.example.trifhop.ui.components.ShimmerProductCardItem
+import com.example.trifhop.ui.components.StudioEyebrow
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -94,19 +100,55 @@ fun WishlistScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Favorit Saya",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                                CircleShape
+                            )
+                            .clickable { navController.popBackStack() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        StudioEyebrow("Koleksi pribadi", color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "Favorit Saya",
+                            color = Charcoal,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp
+                        )
+                        Text(
+                            if (wishlistProducts.isEmpty()) "Belum ada barang tersimpan"
+                            else wishlistProducts.size.toString() + " barang tersimpan",
+                            color = MutedSlate,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
@@ -140,12 +182,22 @@ fun WishlistScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.WifiOff,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(88.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WifiOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(38.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = "Gagal memuat favorit",
@@ -163,9 +215,13 @@ fun WishlistScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = { refreshTrigger++ },
-                            colors = ButtonDefaults.buttonColors(containerColor = TrifhopBlue)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Coba lagi")
+                            Text("Coba lagi", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -189,14 +245,24 @@ fun WishlistScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.FavoriteBorder,
-                            contentDescription = null,
+                        Box(
                             modifier = Modifier
-                                .size(80.dp)
-                                .scale(heartScale),
-                            tint = TrifhopBlue.copy(alpha = 0.4f)
-                        )
+                                .size(96.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FavoriteBorder,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .scale(heartScale),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Spacer(modifier = Modifier.height(24.dp))
                         Text(
                             text = "Belum ada favorit",
@@ -214,7 +280,10 @@ fun WishlistScreen(
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(
                             onClick = { navController.navigate(Screen.Explore.route) },
-                            colors = ButtonDefaults.buttonColors(containerColor = TrifhopBlue),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div><h1 class="text-3xl font-bold tracking-tight text-slate-900">Kategori produk</h1><p class="mt-2 text-sm text-slate-500">Kelola dan rapikan hierarki produk toko.</p><p class="mt-1 text-xs text-slate-400">Kategori yang masih memiliki produk tidak dapat dihapus.</p></div>
+    <div><p class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Taksonomi katalog</p><h1 class="text-3xl font-bold tracking-tight text-slate-900">Kategori produk</h1><p class="mt-2 text-sm text-slate-500">Kelola dan rapikan hierarki produk toko.</p><p class="mt-1 text-xs text-slate-400">Kategori yang masih memiliki produk tidak dapat dihapus.</p></div>
     <div class="flex flex-wrap gap-3">
         <button type="button" onclick="window.print()" title="Cetak daftar kategori" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><span class="material-symbols-outlined text-lg" aria-hidden="true">print</span> Cetak</button>
         <a href="{{ route('admin.categories.create') }}" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800"><span class="material-symbols-outlined text-lg" aria-hidden="true">add</span> Tambah kategori</a>

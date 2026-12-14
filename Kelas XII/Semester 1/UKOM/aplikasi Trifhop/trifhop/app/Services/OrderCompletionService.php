@@ -6,6 +6,7 @@ use App\Models\PointsLedger;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Points;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Satu tempat untuk menyelesaikan pesanan: kredit saldo seller,
@@ -23,37 +24,47 @@ class OrderCompletionService
      */
     public function complete(Transaction $order): array
     {
-        $order->loadMissing(['details.product.seller']);
+        // Lock pesanan agar konfirmasi pembeli dan admin yang datang
+        // bersamaan tidak memberikan poin/referral dua kali.
+        return DB::transaction(function () use ($order): array {
+            $locked = Transaction::with(['details.product.seller'])
+                ->lockForUpdate()
+                ->findOrFail($order->id);
 
-        $creditedTotal = 0.0;
-
-        if ($order->status !== 'finished') {
-            foreach ($order->details as $detail) {
-                $seller = $detail->product?->seller;
-                if (!$seller) {
-                    continue;
-                }
-
-                $amount = (float) $detail->price_at_purchase * (int) $detail->quantity;
-                $credited = $this->walletService->credit(
-                    $seller,
-                    $amount,
-                    'Dana penjualan pesanan #' . $order->invoice_code,
-                    'transaction_detail',
-                    $detail->id
-                );
-
-                if ($credited !== null) {
-                    $creditedTotal += $amount;
-                }
+            if (strtoupper((string) $locked->payment_status) !== 'PAID') {
+                throw new \RuntimeException('Pesanan belum dibayar sehingga belum bisa diselesaikan.');
             }
 
-            $order->updateStatus('finished');
-        }
+            $creditedTotal = 0.0;
 
-        $this->awardPoints($order);
+            if ($locked->status !== 'finished') {
+                foreach ($locked->details as $detail) {
+                    $seller = $detail->product?->seller;
+                    if (!$seller) {
+                        continue;
+                    }
 
-        return ['credited_total' => $creditedTotal];
+                    $amount = (float) $detail->price_at_purchase * (int) $detail->quantity;
+                    $credited = $this->walletService->credit(
+                        $seller,
+                        $amount,
+                        'Dana penjualan pesanan #' . $locked->invoice_code,
+                        'transaction_detail',
+                        $detail->id
+                    );
+
+                    if ($credited !== null) {
+                        $creditedTotal += $amount;
+                    }
+                }
+
+                $locked->updateStatus('finished');
+            }
+
+            $this->awardPoints($locked);
+
+            return ['credited_total' => $creditedTotal];
+        });
     }
 
     private function awardPoints(Transaction $order): void

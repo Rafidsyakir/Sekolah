@@ -25,6 +25,7 @@ class CartManager(context: Context) {
     
     companion object {
         private const val KEY_CART_ITEMS = "cart_items"
+        private const val KEY_CART_OWNER = "cart_owner_id"
         private var instance: CartManager? = null
         
         fun getInstance(context: Context): CartManager {
@@ -132,13 +133,35 @@ class CartManager(context: Context) {
      */
     suspend fun fetchFromServer(): List<CartItem>? {
         val auth = authHeader() ?: return null
+        val currentUserId = UserPreferences(appContext).getUser()?.id
         return runCatching {
             val response = RetrofitClient.apiService.getCart(auth)
             val body = response.body()
             if (response.isSuccessful && body?.success == true) {
-                val items = body.data.mapNotNull { row -> row.product?.let { CartItem(it, row.quantity, row.variant) } }
-                saveCart(items)
-                items
+                val serverItems = body.data.mapNotNull { row ->
+                    row.product?.let { CartItem(it, row.quantity, row.variant) }
+                }
+                val previousOwner = prefs.getInt(KEY_CART_OWNER, -1)
+                val merged = if (currentUserId != null &&
+                    (previousOwner == -1 || previousOwner == currentUserId)
+                ) {
+                    // Item lokal yang belum sampai ke server (baru ditambahkan
+                    // sebelum login, atau push masih berjalan) tetap dipertahankan.
+                    // Sengaja tidak di-push ulang di sini agar jumlahnya tidak dobel
+                    // ketika push dari addToCart masih berjalan.
+                    val serverIds = serverItems.map { it.product.id }.toSet()
+                    val localOnly = getCartItems().filter { it.product.id !in serverIds }
+                    serverItems + localOnly
+                } else {
+                    // Akun berbeda: jangan bawa keranjang akun sebelumnya.
+                    serverItems
+                }
+
+                saveCart(merged)
+                if (currentUserId != null) {
+                    prefs.edit().putInt(KEY_CART_OWNER, currentUserId).apply()
+                }
+                merged
             } else {
                 null
             }

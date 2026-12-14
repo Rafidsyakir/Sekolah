@@ -19,11 +19,16 @@ class Address extends Model
         'city',
         'province',
         'postal_code',
+        'delivery_note',
+        'latitude',
+        'longitude',
         'is_default',
     ];
 
     protected $casts = [
         'is_default' => 'boolean',
+        'latitude' => 'float',
+        'longitude' => 'float',
     ];
 
     protected $appends = ['full_address'];
@@ -38,13 +43,20 @@ class Address extends Model
      */
     public function getFullAddressAttribute(): string
     {
-        return collect([
+        $parts = collect([
             $this->address,
             $this->district,
             $this->city,
             $this->province,
             $this->postal_code,
-        ])
+        ]);
+
+        // Patokan/instruksi kurir ikut dibawa ke snapshot pesanan.
+        if (is_string($this->delivery_note) && trim($this->delivery_note) !== '') {
+            $parts->push('Catatan: ' . trim($this->delivery_note));
+        }
+
+        return $parts
             ->map(fn ($part) => is_string($part) ? trim($part) : '')
             ->filter(fn (string $part) => $part !== '')
             ->implode(', ');

@@ -1,9 +1,12 @@
 package com.example.trifhop.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -12,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +27,8 @@ import com.example.trifhop.data.network.ReferralData
 import com.example.trifhop.data.network.RetrofitClient
 import com.example.trifhop.ui.components.formatApiDate
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.StudioEyebrow
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -64,7 +70,7 @@ fun PointsScreen(navController: NavController, userPreferences: UserPreferences)
     Scaffold(
         containerColor = SoftNeutral,
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = { Text("Poin & referral", fontWeight = FontWeight.Bold, color = Charcoal, fontSize = 18.sp) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
@@ -161,22 +167,49 @@ fun PointsScreen(navController: NavController, userPreferences: UserPreferences)
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = IndigoPrimary)
+                    colors = CardDefaults.cardColors(containerColor = TrifhopForest),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text("Saldo poin", color = SurfaceWhite.copy(alpha = 0.8f), fontSize = 12.sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text("${data?.points ?: 0} poin", color = SurfaceWhite, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-                        Spacer(Modifier.height(6.dp))
-                        Text("1 poin = Rp 500 saat checkout", color = SurfaceWhite.copy(alpha = 0.85f), fontSize = 11.sp)
+                    Box(Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 30.dp, y = (-38).dp)
+                                .size(126.dp)
+                                .background(StudioMintOnDark.copy(alpha = 0.10f), CircleShape)
+                        )
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                            StudioEyebrow("Poin reward", color = StudioMintOnDark)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                (data?.points ?: 0).toString() + " poin",
+                                color = OnDark,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.8).sp
+                            )
+                            Spacer(Modifier.height(7.dp))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.08f)
+                            ) {
+                                Text(
+                                    "1 poin = Rp 500 saat checkout",
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(1.dp, CardBorder)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text("Kode referral kamu", color = Charcoal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -225,8 +258,9 @@ fun PointsScreen(navController: NavController, userPreferences: UserPreferences)
 
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(1.dp, CardBorder)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Cara kerja", color = Charcoal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

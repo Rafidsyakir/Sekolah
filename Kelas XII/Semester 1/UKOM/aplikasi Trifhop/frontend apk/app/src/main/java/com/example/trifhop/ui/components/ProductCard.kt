@@ -144,7 +144,7 @@ fun ProductCard(
                             .align(Alignment.TopStart)
                             .padding(8.dp)
                             .background(
-                                color = Color(0xFF047857),
+                                color = SuccessGreen,
                                 shape = RoundedCornerShape(6.dp)
                             )
                             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -152,7 +152,7 @@ fun ProductCard(
                         Text(
                             text = "Tersedia",
                             style = MaterialTheme.typography.labelSmall,
-                            color = OnDark,
+                            color = MaterialTheme.colorScheme.onSecondary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )

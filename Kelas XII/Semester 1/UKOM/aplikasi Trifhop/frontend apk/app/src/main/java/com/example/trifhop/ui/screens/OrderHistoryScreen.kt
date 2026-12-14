@@ -28,8 +28,12 @@ import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.example.trifhop.data.local.UserPreferences
 import com.example.trifhop.data.model.Order
+import com.example.trifhop.data.model.paymentCountdownText
+import com.example.trifhop.data.model.paymentDeadlineMillis
+import com.example.trifhop.data.model.paymentRemainingAt
 import com.example.trifhop.data.repository.OrderRepository
 import com.example.trifhop.ui.navigation.Screen
+import com.example.trifhop.ui.components.TrifhopTopBar
 import com.example.trifhop.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,7 +127,7 @@ fun OrderHistoryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
                     Text(
                         "Riwayat Pesanan",
@@ -470,7 +474,13 @@ fun OrderCard(
                     PaymentStatusBadgeSmall(status = order.paymentStatus)
                     if (order.refundStatus == "manual" || order.refundStatus == "failed") {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Refund diproses admin", fontSize = 10.sp, color = Color(0xFFD97706))
+                        Text("Refund diproses admin", fontSize = 10.sp, color = WarningOrange)
+                    }
+                    if (order.status.lowercase() == "pending" &&
+                        order.paymentStatus?.uppercase() !in setOf("PAID", "SETTLEMENT", "CAPTURE")
+                    ) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        OrderPaymentCountdown(order)
                     }
                 }
             }
@@ -743,6 +753,27 @@ fun OrderFilterChip(
             color = if (isSelected) SurfaceWhite else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+@Composable
+private fun OrderPaymentCountdown(order: Order) {
+    val deadline = order.paymentDeadlineMillis()
+    var now by remember(order.id, deadline) { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(deadline) {
+        while (deadline != null && System.currentTimeMillis() < deadline) {
+            delay(1_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    val expired = order.paymentRemainingAt(now) <= 0
+    Text(
+        text = if (expired) "Batas pembayaran terlewat" else "Bayar dalam ${order.paymentCountdownText(now)}",
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (expired) ErrorRed else WarningOrange
+    )
 }
 
 @Composable

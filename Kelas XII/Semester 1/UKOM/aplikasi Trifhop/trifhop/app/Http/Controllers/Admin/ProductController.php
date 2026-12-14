@@ -12,11 +12,22 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::with('category');
+        $query = Product::with(['category', 'auction']);
         $stockFilter = $request->query('stock', 'all');
+        $typeFilter = (string) $request->query('type', 'all');
         $search = trim((string) $request->query('search', ''));
         $sort = $request->query('sort', 'created_at');
         $direction = $request->query('direction', 'desc');
+
+        if ($typeFilter === 'fixed') {
+            $query->where(function ($typeQuery): void {
+                $typeQuery->where('sale_type', 'fixed')->orWhereNull('sale_type');
+            });
+        } elseif ($typeFilter === 'auction') {
+            $query->where('sale_type', 'auction');
+        } else {
+            $typeFilter = 'all';
+        }
 
         if (in_array($stockFilter, ['in_stock', 'low_stock', 'out_of_stock'], true)) {
             match ($stockFilter) {
@@ -44,17 +55,37 @@ class ProductController extends Controller
         
         // Stats untuk dashboard products
         $totalProducts = Product::count();
-        $inStock = Product::where('stock', '>', 0)->count();
-        $lowStock = Product::where('stock', '<=', 5)->where('stock', '>', 0)->count();
-        $outOfStock = Product::where('stock', 0)->count();
-        
+        $fixedProducts = Product::where(function ($typeQuery): void {
+            $typeQuery->where('sale_type', 'fixed')->orWhereNull('sale_type');
+        })->count();
+        $auctionProducts = Product::where('sale_type', 'auction')->count();
+
+        // Hitungan stok mengikuti jenis produk yang sedang dipilih.
+        $stockScope = Product::query();
+        if ($typeFilter === 'fixed') {
+            $stockScope->where(function ($typeQuery): void {
+                $typeQuery->where('sale_type', 'fixed')->orWhereNull('sale_type');
+            });
+        } elseif ($typeFilter === 'auction') {
+            $stockScope->where('sale_type', 'auction');
+        }
+
+        $filteredTotal = (clone $stockScope)->count();
+        $inStock = (clone $stockScope)->where('stock', '>', 5)->count();
+        $lowStock = (clone $stockScope)->where('stock', '<=', 5)->where('stock', '>', 0)->count();
+        $outOfStock = (clone $stockScope)->where('stock', 0)->count();
+
         return view('admin.products.index', compact(
             'products',
             'totalProducts',
+            'fixedProducts',
+            'auctionProducts',
+            'filteredTotal',
             'inStock',
             'lowStock',
             'outOfStock',
             'stockFilter',
+            'typeFilter',
             'search',
             'sort',
             'direction'
@@ -94,10 +125,6 @@ $validated = $request->validate([
             if (empty($validated['condition'])) {
                 $validated['condition'] = 'new';
             }
-            if (empty($validated['size'])) {
-                $validated['size'] = 'One Size';
-            }
-
             // Handle main image upload
             if ($request->hasFile('image')) {
                 $image = $request->file('image');
@@ -126,6 +153,10 @@ $validated = $request->validate([
             $validated['additional_images'] = $additionalImageUrls;
 
             $validated['status'] = $validated['stock'] > 0 ? 'available' : 'sold_out';
+            // Produk yang ditambahkan admin adalah katalog resmi Trifhop.
+            // Simpan pemiliknya agar toko admin bisa dibuka dari detail produk.
+            $validated['user_id'] = $request->user()?->id;
+            $validated['review_status'] = 'approved';
 
             $product = Product::create($validated);
             Log::info('✅ Product created successfully', ['product_id' => $product->id, 'name' => $product->name]);
@@ -148,6 +179,11 @@ $validated = $request->validate([
     public function edit($id)
     {
         $product = Product::findOrFail($id);
+
+        if ($product->sale_type === 'auction') {
+            return $this->redirectToAuctionManagement($product, 'Produk lelang dikelola melalui menu Perlelangan.');
+        }
+
         $categories = Category::all();
         return view('admin.products.edit', compact('product', 'categories'));
     }
@@ -156,6 +192,11 @@ $validated = $request->validate([
     {
         try {
             $product = Product::findOrFail($id);
+
+            if ($product->sale_type === 'auction') {
+                return $this->redirectToAuctionManagement($product, 'Perubahan produk lelang harus melalui menu Perlelangan.');
+            }
+
             Log::info('📝 ADMIN PRODUCT UPDATE REQUEST', ['product_id' => $id, 'user_id' => $request->user()?->id]);
 
 $validated = $request->validate([
@@ -177,10 +218,6 @@ $validated = $request->validate([
             if (empty($validated['condition'])) {
                 $validated['condition'] = 'new';
             }
-            if (empty($validated['size'])) {
-                $validated['size'] = 'One Size';
-            }
-
             // Handle main image upload
             if ($request->hasFile('image')) {
                 // Delete old image if exists
@@ -211,6 +248,15 @@ $validated = $request->validate([
 
             $validated['status'] = $validated['status'] ?? ($validated['stock'] > 0 ? 'available' : 'sold_out');
 
+            // Produk lama buatan admin belum memiliki pemilik. Hubungkan ke
+            // admin yang sedang mengedit agar tombol kunjungi toko berfungsi.
+            if ($product->user_id === null) {
+                $validated['user_id'] = $request->user()?->id;
+            }
+            if ($product->user_id === $request->user()?->id) {
+                $validated['review_status'] = 'approved';
+            }
+
             $product->update($validated);
             Log::info('✅ Product updated successfully', ['product_id' => $product->id]);
 
@@ -233,6 +279,10 @@ $validated = $request->validate([
     {
         $product = Product::findOrFail($id);
 
+        if ($product->sale_type === 'auction') {
+            return $this->redirectToAuctionManagement($product, 'Produk lelang tidak dapat dihapus dari katalog. Kelola melalui menu Perlelangan.');
+        }
+
         // Delete image if exists
         if ($product->image_url && file_exists(public_path($product->image_url))) {
             unlink(public_path($product->image_url));
@@ -242,5 +292,16 @@ $validated = $request->validate([
 
         return redirect()->route('admin.products.index')
             ->with('success', 'Produk berhasil dihapus.');
+    }
+
+    private function redirectToAuctionManagement(Product $product, string $message)
+    {
+        $auction = $product->auction;
+
+        if ($auction) {
+            return redirect()->route('admin.auctions.show', $auction)->with('error', $message);
+        }
+
+        return redirect()->route('admin.auctions.index')->with('error', $message);
     }
 }

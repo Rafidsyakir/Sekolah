@@ -5,6 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -12,12 +17,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import com.example.trifhop.data.local.UserPreferences
+import com.example.trifhop.ui.components.TrifhopSplashOverlay
 import com.example.trifhop.ui.navigation.MainScreen
 import com.example.trifhop.ui.theme.TrifhopTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val deepLinkState = mutableStateOf<String?>(null)
@@ -30,12 +39,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences = remember { UserPreferences(this@MainActivity) }
             var darkTheme by remember { mutableStateOf(preferences.isDarkMode()) }
+            var splashVisible by rememberSaveable { mutableStateOf(true) }
+
+            LaunchedEffect(Unit) {
+                // Tunggu jendela splash bawaan Android benar-benar menampilkan frame
+                // pertama, baru jalankan durasi animasi overlay agar tidak terpotong.
+                withFrameNanos { }
+                withFrameNanos { }
+                delay(1550)
+                splashVisible = false
+            }
 
             TrifhopTheme(darkTheme = darkTheme) {
-                LaunchedEffect(darkTheme) {
+                LaunchedEffect(darkTheme, splashVisible) {
                     WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = !darkTheme
-                        isAppearanceLightNavigationBars = !darkTheme
+                        // The splash is always obsidian, so its system-bar icons stay light.
+                        isAppearanceLightStatusBars = !splashVisible && !darkTheme
+                        isAppearanceLightNavigationBars = !splashVisible && !darkTheme
                     }
                 }
 
@@ -43,15 +63,25 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainScreen(
-                        darkTheme = darkTheme,
-                        onDarkThemeChange = { enabled ->
-                            darkTheme = enabled
-                            preferences.setDarkMode(enabled)
-                        },
-                        deepLinkRoute = deepLinkState.value,
-                        onDeepLinkHandled = { deepLinkState.value = null }
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        MainScreen(
+                            darkTheme = darkTheme,
+                            onDarkThemeChange = { enabled ->
+                                darkTheme = enabled
+                                preferences.setDarkMode(enabled)
+                            },
+                            deepLinkRoute = deepLinkState.value,
+                            onDeepLinkHandled = { deepLinkState.value = null }
+                        )
+
+                        AnimatedVisibility(
+                            visible = splashVisible,
+                            enter = fadeIn(animationSpec = tween(0)),
+                            exit = fadeOut(animationSpec = tween(460))
+                        ) {
+                            TrifhopSplashOverlay(Modifier.fillMaxSize())
+                        }
+                    }
                 }
             }
         }

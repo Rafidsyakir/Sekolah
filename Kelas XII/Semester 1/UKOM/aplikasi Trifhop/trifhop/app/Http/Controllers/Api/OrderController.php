@@ -91,6 +91,16 @@ class OrderController extends Controller
                 $validated['shipping_address'] = $address->full_address;
             }
 
+            $auctionProduct = Product::whereIn('id', collect($validated['products'])->pluck('id'))
+                ->where('sale_type', 'auction')
+                ->first();
+            if ($auctionProduct) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Barang lelang tidak bisa dibeli lewat checkout biasa. Ikuti lelangnya dari halaman detail.',
+                ], 422);
+            }
+
             Log::info('Order validation passed', [
                 'user_id' => $user->id,
                 'item_count' => count($validated['products']),
@@ -124,6 +134,10 @@ class OrderController extends Controller
 
                 if (!$product) {
                     throw new \Exception("❌ Produk dengan ID {$item['id']} tidak ditemukan di database");
+                }
+
+                if (($product->sale_type ?? 'fixed') === 'auction') {
+                    throw new \Exception("❌ Barang lelang '{$product->name}' tidak bisa dibeli lewat checkout biasa.");
                 }
 
                 $availableStock = (int) $product->stock - (int) $product->reserved_stock;
@@ -561,6 +575,10 @@ class OrderController extends Controller
                     return ['order' => $order, 'already_confirmed' => true, 'credited_total' => 0.0];
                 }
 
+                if ($order->status !== 'sent') {
+                    throw new \RuntimeException('Pesanan belum dikirim, jadi belum bisa dikonfirmasi diterima.');
+                }
+
                 $creditedTotal = $completionService->complete($order)['credited_total'];
 
                 return [
@@ -584,6 +602,11 @@ class OrderController extends Controller
                 'success' => false,
                 'message' => 'Pesanan tidak ditemukan.',
             ], 404);
+        } catch (\RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         } catch (\Throwable $e) {
             Log::error('Gagal konfirmasi pesanan diterima', [
                 'order_id' => $id,

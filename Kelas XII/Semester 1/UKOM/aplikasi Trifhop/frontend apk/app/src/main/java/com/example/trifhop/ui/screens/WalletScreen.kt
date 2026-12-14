@@ -86,7 +86,7 @@ fun WalletScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            TrifhopTopBar(
                 title = {
                     Text(
                         "Dompet & Saldo",
@@ -173,7 +173,7 @@ fun WalletScreen(
                                 ) {
                                     Text(
                                         "Dana penjualan yang sudah dikonfirmasi",
-                                        color = Color(0xFF94A3B8),
+                                        color = Color.White.copy(alpha = 0.62f),
                                         fontSize = 11.sp,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -185,8 +185,8 @@ fun WalletScreen(
                                         },
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Emerald,
-                                            contentColor = SurfaceWhite
+                                            containerColor = StudioMintOnDark,
+                                            contentColor = ObsidianBg
                                         ),
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                     ) {

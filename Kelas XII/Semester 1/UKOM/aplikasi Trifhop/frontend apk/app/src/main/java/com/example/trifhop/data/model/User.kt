@@ -42,10 +42,18 @@ data class RegisterRequest(
     val name: String,
     val email: String,
     val password: String,
+    @SerializedName("password_confirmation")
+    val passwordConfirmation: String = password,
     val phone: String? = null,
     val address: String? = null,
     @SerializedName("referral_code")
-    val referralCode: String? = null
+    val referralCode: String? = null,
+    @SerializedName("captcha_id")
+    val captchaId: String? = null,
+    @SerializedName("slider_ratio")
+    val sliderRatio: Float? = null,
+    @SerializedName("turnstile_token")
+    val turnstileToken: String? = null
 )
 
 /**
@@ -64,7 +72,13 @@ data class ResendOtpRequest(
 )
 
 data class ForgotPasswordRequest(
-    val email: String
+    val email: String,
+    @SerializedName("captcha_id")
+    val captchaId: String? = null,
+    @SerializedName("slider_ratio")
+    val sliderRatio: Float? = null,
+    @SerializedName("turnstile_token")
+    val turnstileToken: String? = null
 )
 
 data class ResetPasswordRequest(

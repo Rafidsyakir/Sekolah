@@ -9,110 +9,122 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /**
- * Trifhop shape system: 12dp inputs, 16dp cards, 28dp sheets.
+ * Trifhop "Obsidian Studio" shapes: compact inputs, soft panels, tall sheets.
  */
 private val TrifhopShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
+    extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF818CF8),
-    onPrimary = Color(0xFF0B1220),
-    primaryContainer = IndigoDark,
-    onPrimaryContainer = Color(0xFFE0E7FF),
+    primary = ObsidianLavender,
+    onPrimary = Color(0xFF24134F),
+    primaryContainer = Color(0xFF2D2452),
+    onPrimaryContainer = Color(0xFFEDE7FF),
 
-    secondary = SlateDark,
-    onSecondary = Color.White,
-    secondaryContainer = SlateDark,
-    onSecondaryContainer = Color(0xFFE2E8F0),
+    secondary = ObsidianMint,
+    onSecondary = Color(0xFF042117),
+    secondaryContainer = Color(0xFF123F32),
+    onSecondaryContainer = Color(0xFFCFFCEB),
 
-    tertiary = IndigoLight,
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE0E7FF),
-    onTertiaryContainer = IndigoDark,
+    tertiary = ObsidianAmber,
+    onTertiary = Color(0xFF2B1B00),
+    tertiaryContainer = Color(0xFF4A3300),
+    onTertiaryContainer = Color(0xFFFFE7A3),
 
-    background = BackgroundDark,
-    onBackground = TextPrimaryDark,
-    surface = SurfaceDark,
-    onSurface = TextPrimaryDark,
-    surfaceVariant = SurfaceVariantDark,
-    onSurfaceVariant = TextSecondaryDark,
-    surfaceTint = Emerald,
+    background = ObsidianBg,
+    onBackground = ObsidianText,
+    surface = ObsidianPanel,
+    onSurface = ObsidianText,
+    surfaceVariant = ObsidianPanel2,
+    onSurfaceVariant = ObsidianMuted,
+    surfaceTint = ObsidianLavender,
+    surfaceDim = Color(0xFF010F1F),
+    surfaceBright = Color(0xFF2C3A4C),
+    surfaceContainerLowest = Color(0xFF010F1F),
+    surfaceContainerLow = ObsidianPanel,
+    surfaceContainer = ObsidianPanel2,
+    surfaceContainerHigh = ObsidianPanel3,
+    surfaceContainerHighest = Color(0xFF273647),
 
-    inverseSurface = SurfaceLight,
-    inverseOnSurface = TextPrimaryLight,
-    inversePrimary = EmeraldDark,
+    inverseSurface = Color(0xFFEAF1FA),
+    inverseOnSurface = Color(0xFF0B1F33),
+    inversePrimary = StudioVioletLight,
 
-    outline = Gray600,
-    outlineVariant = Gray700,
+    outline = Color(0xFF647C96),
+    outlineVariant = ObsidianLine,
 
-    error = ErrorRed,
-    onError = Color.White,
-    errorContainer = ErrorDark,
-    onErrorContainer = ErrorLight,
+    error = ObsidianRose,
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
 
     scrim = Color(0xCC000000)
 )
 
 private val LightColorScheme = lightColorScheme(
-    // Primary action
-    primary = Emerald,
+    primary = StudioVioletLight,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0E7FF),
-    onPrimaryContainer = Color(0xFF312E81),
+    primaryContainer = StudioLavenderLight,
+    onPrimaryContainer = Color(0xFF2B1A6B),
 
-    // Strong slate secondary
-    secondary = SlateDark,
+    secondary = StudioMintLight,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2E8F0),
-    onSecondaryContainer = SlateDark,
+    secondaryContainer = Color(0xFFD8F7EC),
+    onSecondaryContainer = Color(0xFF043F2D),
 
-    tertiary = IndigoLight,
+    tertiary = StudioAmberLight,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE0E7FF),
-    onTertiaryContainer = IndigoDark,
+    tertiaryContainer = Color(0xFFFFF1C9),
+    onTertiaryContainer = Color(0xFF4A3300),
 
-    // Neutral window
-    background = SoftNeutral,
-    onBackground = Charcoal,
-    surface = Color.White,
-    onSurface = Charcoal,
-    surfaceVariant = CardBorder,
-    onSurfaceVariant = MutedSlate,
-    surfaceTint = Emerald,
+    background = StudioCanvasLight,
+    onBackground = StudioTextLight,
+    surface = StudioPanelLight,
+    onSurface = StudioTextLight,
+    surfaceVariant = StudioPanel2Light,
+    onSurfaceVariant = StudioMutedLight,
+    surfaceTint = StudioVioletLight,
+    surfaceDim = Color(0xFFE5EBF3),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFAFCFF),
+    surfaceContainer = Color(0xFFF1F5FA),
+    surfaceContainerHigh = Color(0xFFE9EFF7),
+    surfaceContainerHighest = Color(0xFFE1E8F2),
 
-    inverseSurface = SlateDark,
-    inverseOnSurface = Color(0xFFF8FAFC),
-    inversePrimary = EmeraldLight,
+    inverseSurface = ObsidianPanel,
+    inverseOnSurface = Color(0xFFF2F7FF),
+    inversePrimary = ObsidianLavender,
 
-    outline = Color(0xFFCBD5E1),
-    outlineVariant = CardBorder,
+    outline = Color(0xFFB8C4D4),
+    outlineVariant = StudioLineLight,
 
-    error = ErrorRed,
+    error = StudioRoseLight,
     onError = Color.White,
-    errorContainer = Color(0xFFFEE2E2),
-    onErrorContainer = ErrorDark,
+    errorContainer = Color(0xFFFFE4E9),
+    onErrorContainer = Color(0xFF5C0A24),
 
     scrim = Color(0x99000000)
 )
 
 @Composable
 fun TrifhopTheme(
-    darkTheme: Boolean = false, // Minimalist light theme is the default.
+    darkTheme: Boolean = true, // Obsidian dark is the studio default.
     dynamicColor: Boolean = false, // Brand consistency.
     content: @Composable () -> Unit
 ) {
-    LaunchedEffect(darkTheme) { applyTrifhopPalette(darkTheme) }
+    // Repaint the legacy palette before descendants compose, so the first
+    // frame after a theme switch already uses the correct tokens.
+    applyTrifhopPalette(darkTheme)
 
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {

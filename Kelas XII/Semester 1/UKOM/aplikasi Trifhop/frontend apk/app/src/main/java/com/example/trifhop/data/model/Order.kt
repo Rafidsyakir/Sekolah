@@ -1,6 +1,9 @@
 package com.example.trifhop.data.model
 
 import com.google.gson.annotations.SerializedName
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 data class Order(
     @SerializedName("id")
@@ -50,6 +53,9 @@ data class Order(
     
     @SerializedName("ordered_at")
     val orderedAt: String,
+
+    @SerializedName("payment_deadline")
+    val paymentDeadline: String? = null,
     
     @SerializedName("created_at")
     val createdAt: String,
@@ -63,6 +69,44 @@ data class Order(
     @SerializedName("details")
     val details: List<TransactionDetail>? = null
 )
+
+fun Order.paymentDeadlineMillis(): Long? {
+    val value = paymentDeadline ?: return null
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+    )
+    for (pattern in patterns) {
+        try {
+            val formatter = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                if (pattern.endsWith("'Z'")) timeZone = TimeZone.getTimeZone("UTC")
+            }
+            return formatter.parse(value)?.time
+        } catch (_: Exception) {
+            // Coba pola berikutnya.
+        }
+    }
+    return null
+}
+
+fun Order.paymentRemainingAt(nowMillis: Long = System.currentTimeMillis()): Long {
+    val deadline = paymentDeadlineMillis() ?: return 0L
+    return ((deadline - nowMillis).coerceAtLeast(0L)) / 1000
+}
+
+fun Order.paymentCountdownText(nowMillis: Long = System.currentTimeMillis()): String {
+    val remaining = paymentRemainingAt(nowMillis)
+    if (remaining <= 0) return "Batas pembayaran terlewat"
+    val hours = remaining / 3600
+    val minutes = (remaining % 3600) / 60
+    val seconds = remaining % 60
+    return hours.toString().padStart(2, '0') + " : " +
+        minutes.toString().padStart(2, '0') + " : " +
+        seconds.toString().padStart(2, '0')
+}
 
 data class TransactionDetail(
     @SerializedName("id")

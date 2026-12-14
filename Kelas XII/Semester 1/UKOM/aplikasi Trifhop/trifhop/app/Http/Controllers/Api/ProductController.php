@@ -18,6 +18,7 @@ class ProductController extends Controller
             $query = Product::with(['category', 'seller', 'variants'])
                 ->where('review_status', 'approved')
                 ->where('status', 'available')
+                ->where('sale_type', 'fixed')
                 ->whereColumn('stock', '>', 'reserved_stock');
 
             if ($request->filled('seller_id')) {
@@ -76,20 +77,32 @@ class ProductController extends Controller
     }
 
     /**
-     * Detail produk publik.
+     * Detail produk publik. Produk yang belum disetujui tetap bisa dilihat
+     * oleh pemiliknya (dan admin) agar pratinjau dari "Barang Jualan Saya" berfungsi.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
         try {
-            $product = Product::with(['category', 'seller', 'variants'])
-                ->where('review_status', 'approved')
-                ->find($id);
+            $product = Product::with(['category', 'seller', 'variants', 'auction'])->find($id);
 
             if (!$product) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Product not found',
                 ], 404);
+            }
+
+            if (($product->review_status ?? 'approved') !== 'approved') {
+                $viewer = $request->user('sanctum');
+                $isOwner = $viewer && (int) $viewer->id === (int) $product->user_id;
+                $isAdmin = $viewer && ($viewer->role ?? null) === 'admin';
+
+                if (!$isOwner && !$isAdmin) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Product not found',
+                    ], 404);
+                }
             }
 
             return response()->json([
@@ -118,6 +131,7 @@ class ProductController extends Controller
                 })
                 ->where('review_status', 'approved')
                 ->where('status', 'available')
+                ->where('sale_type', 'fixed')
                 ->whereColumn('stock', '>', 'reserved_stock')
                 ->latest()
                 ->get();

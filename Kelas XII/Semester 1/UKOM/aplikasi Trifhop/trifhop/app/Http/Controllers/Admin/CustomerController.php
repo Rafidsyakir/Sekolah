@@ -57,9 +57,11 @@ class CustomerController extends Controller
         $totalOrders = Transaction::where('user_id', $id)->count();
         $finishedOrders = Transaction::where('user_id', $id)
             ->where('status', 'finished')
+            ->paid()
             ->count();
         $totalSpent = Transaction::where('user_id', $id)
             ->where('status', 'finished')
+            ->paid()
             ->sum('total_price');
 
         $ledger = PointsLedger::where('user_id', $id)
